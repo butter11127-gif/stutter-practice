@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { findLevel, findScenario } from "@/lib/scenarios";
+import RecorderTest from "./RecorderTest";
 
 // 練習頁的暫時畫面。錄音和對話會在接下來的里程碑做進來。
 export default function PracticePlaceholder() {
@@ -41,9 +42,10 @@ export default function PracticePlaceholder() {
           你是{scenario.userRole}，對方是{scenario.aiRole}
         </p>
         <p className="mt-6 rounded-xl bg-accent-soft px-4 py-3">
-          練習畫面還在製作中，會在接下來的里程碑完成。
+          對話功能還在製作中，這一頁先讓你測試錄音。
         </p>
       </div>
+      <RecorderTest />
       {backLink}
     </div>
   );
