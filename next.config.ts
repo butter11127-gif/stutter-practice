@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // prompts/ 裡的角色設定是在伺服器上讀檔，部署時要一起帶上去
+  outputFileTracingIncludes: {
+    "/api/live-token": ["./prompts/**/*"],
+  },
   turbopack: {
     // 明確指定專案資料夾，避免 Next.js 誤抓使用者資料夾裡的其他檔案
     root: path.join(__dirname),

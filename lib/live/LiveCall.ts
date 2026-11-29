@@ -1,18 +1,19 @@
 "use client";
 
-// 一通「即時對話」電話：麥克風 → Google（即時）→ 播放對方的聲音。
+// 一通「即時對話」：麥克風 → Google（即時）→ 播放對方的聲音。
 // 「什麼時候算你說完了」由這裡決定：安靜超過 waitSec 秒，才告訴 Google「換你說」。
 // Google 自己的判斷已經關掉，所以對方不會在你卡住時自己插嘴。
 
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import { apiErrorInfo, isApiErrorInfo } from "@/lib/apiErrors";
 import { classifyMicError, micError } from "@/lib/audio/micErrors";
-import type { LevelId } from "@/lib/scenarios";
+import type { PracticeInfo } from "@/lib/practiceTypes";
+import type { LevelId, ScenarioId } from "@/lib/scenarios";
 import { LIVE_SETTINGS } from "@/lib/live/settings";
 
 export type CallStatus =
   | "idle"
-  | "connecting" // 準備中：開麥克風、拿通行證、連線
+  | "connecting" // 準備中：開麥克風、編情境、拿通行證、連線（電話情境這時在響撥號聲）
   | "thinking" // 等對方開口
   | "ai-speaking" // 對方說話中
   | "listening" // 換你說了（還沒開口）
@@ -30,6 +31,14 @@ export type CallLine = {
 
 export type CallError = { title: string; nextStep: string; code?: string };
 
+/** 你每一段話的音量紀錄（之後練習報告算停頓、說話時間用） */
+export type UserTurnStats = {
+  startAt: number;
+  endAt: number;
+  /** 每 0.04 秒一個音量（dB），包含開口前一小段 */
+  chunkDb: number[];
+};
+
 export type LiveCallState = {
   status: CallStatus;
   lines: CallLine[];
@@ -40,17 +49,60 @@ export type LiveCallState = {
   silenceSec: number;
   /** 安靜幾秒才算說完 */
   waitSec: number;
-  /** 通話秒數 */
+  /** 通話秒數（接通後才開始算） */
   callSec: number;
-  /** 結束的原因（掛斷、時間到等） */
+  /** 結束的原因（掛斷、對方掛斷、時間到等） */
   endNote: string;
   /** 這通電話對方用的聲音 */
   voice: string;
+  /** 這次隨機編出來的情境（對方是誰、任務卡） */
+  info: PracticeInfo | null;
+  /** 你已經說了幾段話 */
+  userTurns: number;
+};
+
+export type StartOptions = {
+  scenario: ScenarioId;
+  level: LevelId;
+  passcode: string;
+  /** 空字串或不給：由伺服器隨機挑聲音 */
+  voice?: string;
+  /** 電話情境：先響撥號聲，接通後對方才開口 */
+  ring?: boolean;
 };
 
 const CHUNK_SEC = 0.04;
 
-type ToTraditional = (s: string) => string;
+/** 拿掉 AI 字幕裡的記號，例如「<no speech>」「{pause}」和看不見的字元 */
+function cleanAiText(s: string): string {
+  return s
+    .replace(/<[^>]*>/g, "")
+    .replace(/\{[^}]*\}/g, "")
+    .replace(/[​-‍﻿]/g, "")
+    // 字幕還在傳的時候，結尾可能先出現半個記號（例如「<no」），先藏起來
+    .replace(/[<{][^>}]*$/, "")
+    .trim();
+}
+
+const CJK = "\\u3400-\\u9fff\\u3000-\\u303f\\uff00-\\uffef";
+const FULL_WIDTH: Record<string, string> = { ",": "，", "?": "？", "!": "！" };
+const HALF_PUNCT_RE = new RegExp(`([${CJK}])\\s*([,?!])\\s*(?=[${CJK}]|$)`, "g");
+// 不用「往回看」的寫法，舊版 iPhone Safari 才不會出錯
+const CJK_SPACE_RE = new RegExp(`([${CJK}])\\s+(?=[${CJK}])`, "g");
+const SPACE_BEFORE_PUNCT_RE = /\s+(?=[　-〿＀-￯])/g;
+const CJK_THEN_ALNUM_RE = new RegExp(`([${CJK}])\\s+(?=[0-9A-Za-z])`, "g");
+const ALNUM_THEN_CJK_RE = new RegExp(`([0-9A-Za-z])\\s+(?=[${CJK}])`, "g");
+
+/** 整理你的逐字稿：拿掉中文字之間、中文和數字之間多出來的空格（例如「我 想 訂 位」「晚上 7 點」），半形標點改全形 */
+function tidyZh(s: string): string {
+  return s
+    .replace(HALF_PUNCT_RE, (_, ch: string, p: string) => ch + FULL_WIDTH[p])
+    .replace(CJK_SPACE_RE, "$1")
+    .replace(CJK_THEN_ALNUM_RE, "$1")
+    .replace(ALNUM_THEN_CJK_RE, "$1")
+    .replace(SPACE_BEFORE_PUNCT_RE, "")
+    .trim();
+}
 
 export class LiveCall {
   private state: LiveCallState;
@@ -60,21 +112,28 @@ export class LiveCall {
   private ctx: AudioContext | null = null;
   private worklet: AudioWorkletNode | null = null;
   private session: Session | null = null;
-  private toTw: ToTraditional = (s) => s;
+  private toTw: (s: string) => string = (s) => s;
+  private ring = false;
 
   private setupDone = false;
   private greeted = false;
+  private greetTimer: ReturnType<typeof setTimeout> | null = null;
   private closedByUs = false;
   private callTimer: ReturnType<typeof setInterval> | null = null;
   private callStartAt = 0;
 
+  // 撥號聲
+  private ringNodes: { osc: OscillatorNode[]; gain: GainNode } | null = null;
+  private ringStartAt = 0;
+
   // 判斷有沒有在說話
   private noiseDb = -60;
   private voiceRun = 0;
-  private preroll: Int16Array[] = [];
+  private preroll: { chunk: Int16Array; db: number }[] = [];
   private silenceMs = 0;
   private turnStartAt = 0;
   private turnEndAt = 0;
+  private turnStats: UserTurnStats[] = [];
 
   // 對方的聲音
   private playHead = 0;
@@ -83,9 +142,14 @@ export class LiveCall {
   /** 這一輪對方是在回你的話（不是開場白），才記錄回話等了多久 */
   private replyingToUser = false;
   private aiLineId: number | null = null;
+  private aiRaw = "";
   private userLineId: number | null = null;
   private userRaw = "";
   private nextLineId = 1;
+
+  // 對方要掛電話了
+  private endRequested = false;
+  private endTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(waitSec: number) {
     this.state = {
@@ -98,6 +162,8 @@ export class LiveCall {
       callSec: 0,
       endNote: "",
       voice: "",
+      info: null,
+      userTurns: 0,
     };
   }
 
@@ -107,6 +173,8 @@ export class LiveCall {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+  /** 你每段話的音量紀錄（練習報告用） */
+  getTurnStats = (): UserTurnStats[] => this.turnStats;
   private set(patch: Partial<LiveCallState>) {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((l) => l());
@@ -116,9 +184,9 @@ export class LiveCall {
   }
 
   // ---- 開始、結束 ----
-  /** voice 是空字串時，由伺服器隨機挑一種聲音 */
-  async start(level: LevelId, passcode: string, voice = "") {
+  async start(opts: StartOptions) {
     if (this.state.status !== "idle") return;
+    this.ring = !!opts.ring;
     this.set({ status: "connecting", error: null, lines: [], endNote: "" });
 
     // 1. 麥克風
@@ -146,6 +214,7 @@ export class LiveCall {
       return this.fail(micError(classifyMicError(e)));
     }
     if (this.isOver()) return this.releaseMedia();
+    if (this.ring) this.startRingback();
 
     // 2. 聲音處理（麥克風 → 16kHz）
     try {
@@ -167,7 +236,7 @@ export class LiveCall {
       return this.fail(micError("unsupported"));
     }
 
-    // 3. 臨時通行證＋簡轉繁（同時進行）
+    // 3. 編情境＋臨時通行證，同時載入簡轉繁
     let token: string;
     let model: string;
     try {
@@ -176,9 +245,9 @@ export class LiveCall {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-demo-passcode": encodeURIComponent(passcode),
+            "x-demo-passcode": encodeURIComponent(opts.passcode),
           },
-          body: JSON.stringify({ level, voice }),
+          body: JSON.stringify({ scenario: opts.scenario, level: opts.level, voice: opts.voice ?? "" }),
         }),
         import("opencc-js/cn2t").then((m) => m.Converter({ from: "cn", to: "tw" })),
       ]);
@@ -191,9 +260,9 @@ export class LiveCall {
             : null;
         return this.fail(isApiErrorInfo(err) ? err : apiErrorInfo("ai-error"));
       }
-      const got = body as { token: string; model: string; voice?: string };
+      const got = body as { token: string; model: string; voice?: string; info?: PracticeInfo };
       ({ token, model } = got);
-      this.set({ voice: got.voice ?? "" });
+      this.set({ voice: got.voice ?? "", info: got.info ?? null });
     } catch (e) {
       console.error("[live] token failed", e);
       return this.fail(apiErrorInfo("network"));
@@ -222,13 +291,6 @@ export class LiveCall {
       this.session.close();
       return;
     }
-    this.callStartAt = Date.now();
-    this.callTimer = setInterval(() => {
-      const callSec = Math.floor((Date.now() - this.callStartAt) / 1000);
-      this.set({ callSec });
-      if (callSec >= LIVE_SETTINGS.maxCallMin * 60)
-        this.hangUp(`通話已經 ${LIVE_SETTINGS.maxCallMin} 分鐘，先自動結束。`);
-    }, 1000);
     this.maybeGreet();
   }
 
@@ -252,18 +314,22 @@ export class LiveCall {
 
   private cleanup() {
     if (this.callTimer) clearInterval(this.callTimer);
-    this.callTimer = null;
+    if (this.greetTimer) clearTimeout(this.greetTimer);
+    if (this.endTimer) clearTimeout(this.endTimer);
+    this.callTimer = this.greetTimer = this.endTimer = null;
     try {
       this.session?.close();
     } catch {
       // 已經關了
     }
     this.session = null;
+    this.stopRingback();
     this.stopPlayback();
     this.releaseMedia();
   }
 
   private releaseMedia() {
+    this.stopRingback();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     if (this.worklet) this.worklet.port.onmessage = null;
@@ -272,16 +338,83 @@ export class LiveCall {
     this.ctx = null;
   }
 
-  // ---- 對方先開口 ----
+  // ---- 撥號聲：嘟——（1 秒）停 2 秒，一直重複到接通 ----
+  private startRingback() {
+    const ctx = this.ctx;
+    if (!ctx || this.ringNodes) return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(ctx.destination);
+    const osc = [440, 480].map((f) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = f;
+      o.connect(gain);
+      o.start();
+      return o;
+    });
+    const t0 = ctx.currentTime + 0.05;
+    for (let i = 0; i < 20; i++) {
+      const on = t0 + i * 3;
+      gain.gain.setTargetAtTime(0.05, on, 0.01);
+      gain.gain.setTargetAtTime(0, on + 1, 0.01);
+    }
+    this.ringNodes = { osc, gain };
+    this.ringStartAt = Date.now();
+  }
+
+  private stopRingback() {
+    if (!this.ringNodes) return;
+    for (const o of this.ringNodes.osc) {
+      try {
+        o.stop();
+      } catch {
+        // 已經停了
+      }
+    }
+    this.ringNodes.gain.disconnect();
+    this.ringNodes = null;
+  }
+
+  // ---- 接通，對方先開口 ----
   private maybeGreet() {
-    if (!this.setupDone || !this.session || this.greeted) return;
+    if (!this.setupDone || !this.session || this.greeted || this.isOver()) return;
+    if (this.ring) {
+      const wait = LIVE_SETTINGS.minRingSec * 1000 - (Date.now() - this.ringStartAt);
+      if (wait > 0) {
+        if (!this.greetTimer)
+          this.greetTimer = setTimeout(() => {
+            this.greetTimer = null;
+            this.maybeGreet();
+          }, wait);
+        return;
+      }
+    }
     this.greeted = true;
+    this.stopRingback();
     this.aiTurnDone = false;
     this.replyingToUser = false;
     this.turnEndAt = Date.now();
+    this.callStartAt = Date.now();
+    this.callTimer = setInterval(() => {
+      const callSec = Math.floor((Date.now() - this.callStartAt) / 1000);
+      this.set({ callSec });
+      if (callSec >= LIVE_SETTINGS.maxCallMin * 60)
+        this.hangUp(`已經練習 ${LIVE_SETTINGS.maxCallMin} 分鐘，先到這裡。`);
+    }, 1000);
     this.set({ status: "thinking" });
     this.session.sendClientContent({
-      turns: [{ role: "user", parts: [{ text: "（電話接通了，請你先開口打招呼）" }] }],
+      turns: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: this.ring
+                ? "（電話接通了，請你先開口）"
+                : "（求職者已經走進來坐下了，請你先開口）",
+            },
+          ],
+        },
+      ],
       turnComplete: true,
     });
   }
@@ -306,8 +439,8 @@ export class LiveCall {
     const micLevel = Math.max(0, Math.min(1, (db - threshold + 12) / 30));
 
     const status = this.state.status;
-    if (status === "listening") {
-      this.preroll.push(chunk);
+    if (status === "listening" && !this.endRequested) {
+      this.preroll.push({ chunk, db });
       if (this.preroll.length > LIVE_SETTINGS.prerollChunks) this.preroll.shift();
       if (this.voiceRun >= LIVE_SETTINGS.startChunks) this.startUserTurn();
       this.set({ micLevel });
@@ -315,6 +448,7 @@ export class LiveCall {
     }
     if (status === "user-speaking") {
       this.sendAudio(chunk);
+      this.turnStats.at(-1)?.chunkDb.push(db);
       if (this.voiceRun >= LIVE_SETTINGS.startChunks) this.silenceMs = 0;
       else if (!isVoice) this.silenceMs += CHUNK_SEC * 1000;
       const silenceSec = this.silenceMs / 1000;
@@ -344,16 +478,18 @@ export class LiveCall {
   private startUserTurn() {
     if (!this.session) return;
     this.session.sendRealtimeInput({ activityStart: {} });
-    for (const c of this.preroll) this.sendAudio(c);
+    for (const p of this.preroll) this.sendAudio(p.chunk);
+    this.turnStartAt = Date.now();
+    this.turnStats.push({ startAt: this.turnStartAt, endAt: 0, chunkDb: this.preroll.map((p) => p.db) });
     this.preroll = [];
     this.silenceMs = 0;
-    this.turnStartAt = Date.now();
     this.userRaw = "";
     const id = this.nextLineId++;
     this.userLineId = id;
     this.set({
       status: "user-speaking",
       silenceSec: 0,
+      userTurns: this.state.userTurns + 1,
       lines: [...this.state.lines, { id, who: "user", text: "" }],
     });
   }
@@ -362,6 +498,8 @@ export class LiveCall {
     if (!this.session) return;
     this.session.sendRealtimeInput({ activityEnd: {} });
     this.turnEndAt = Date.now();
+    const stats = this.turnStats.at(-1);
+    if (stats) stats.endAt = this.turnEndAt;
     this.aiTurnDone = false;
     this.replyingToUser = true;
     this.aiLineId = null;
@@ -375,12 +513,22 @@ export class LiveCall {
       this.maybeGreet();
     }
     if (m.goAway) console.warn("[live] goAway", m.goAway);
+
+    const calls = m.toolCall?.functionCalls ?? [];
+    if (calls.length) {
+      // 回覆收到，避免對方一直等
+      this.session?.sendToolResponse({
+        functionResponses: calls.map((f) => ({ id: f.id, name: f.name, response: { result: "ok" } })),
+      });
+      if (calls.some((f) => f.name === "end_call")) this.onPeerWantsToEnd();
+    }
+
     const sc = m.serverContent;
     if (!sc) return;
 
     if (sc.inputTranscription?.text) {
       this.userRaw += sc.inputTranscription.text;
-      this.updateLine(this.userLineId, this.toTw(this.userRaw.trim()));
+      this.updateLine(this.userLineId, tidyZh(this.toTw(this.userRaw)));
     }
     for (const part of sc.modelTurn?.parts ?? []) {
       const data = part.inlineData?.data;
@@ -388,8 +536,8 @@ export class LiveCall {
     }
     if (sc.outputTranscription?.text) {
       const id = this.ensureAiLine();
-      const line = this.state.lines.find((l) => l.id === id);
-      this.updateLine(id, (line?.text ?? "") + sc.outputTranscription.text);
+      this.aiRaw += sc.outputTranscription.text;
+      this.updateLine(id, cleanAiText(this.aiRaw));
     }
     if (sc.interrupted) this.stopPlayback();
     if (sc.turnComplete) {
@@ -398,11 +546,27 @@ export class LiveCall {
     }
   }
 
+  /** 對方說要掛電話了：等道別的話播完再掛 */
+  private onPeerWantsToEnd() {
+    if (this.endRequested) return;
+    this.endRequested = true;
+    // 保險：如果一直沒有聲音或結束訊號，12 秒後也會掛
+    this.endTimer = setTimeout(() => this.finishByPeer(true), 12000);
+    this.finishByPeer();
+  }
+
+  private finishByPeer(force = false) {
+    if (this.isOver()) return;
+    // 道別的話還在播，或還沒傳完，就先不掛
+    if (!force && (this.sources.size > 0 || !this.aiTurnDone)) return;
+    setTimeout(() => this.hangUp("對方掛斷了。"), 700);
+  }
+
   private onClose(e: CloseEvent) {
     if (this.closedByUs || this.isOver()) return;
     console.warn("[live] closed", e.code, e.reason);
     const reason = e.reason || "";
-    if (e.code === 1000 && !reason) return this.hangUp("對方把電話掛了。");
+    if (e.code === 1000 && !reason) return this.hangUp("對方掛斷了。");
     if (/quota|RESOURCE_EXHAUSTED|rate/i.test(reason)) return this.fail(apiErrorInfo("ai-quota"));
     this.fail({ ...apiErrorInfo("ai-error"), code: `${e.code} ${reason}`.slice(0, 200) });
   }
@@ -411,6 +575,7 @@ export class LiveCall {
     if (this.aiLineId !== null) return this.aiLineId;
     const id = this.nextLineId++;
     this.aiLineId = id;
+    this.aiRaw = "";
     this.set({ lines: [...this.state.lines, { id, who: "ai", text: "" }] });
     return id;
   }
@@ -436,6 +601,7 @@ export class LiveCall {
     }
     const bin = atob(base64);
     const n = Math.floor(bin.length / 2);
+    if (n === 0) return;
     const buf = ctx.createBuffer(1, n, 24000);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) {
@@ -470,9 +636,13 @@ export class LiveCall {
   }
 
   private checkAiDone() {
-    if (!this.aiTurnDone || this.sources.size > 0) return;
+    if (this.sources.size > 0) return;
+    if (this.endRequested) return this.finishByPeer();
+    if (!this.aiTurnDone) return;
     const s = this.state.status;
     if (s !== "thinking" && s !== "ai-speaking") return;
+    if (this.state.userTurns >= LIVE_SETTINGS.maxTurns)
+      return this.hangUp(`已經來回 ${LIVE_SETTINGS.maxTurns} 輪，先練習到這裡。`);
     // aiLineId 留到你下次說完才清掉：對方的字幕有時會比聲音晚到
     this.preroll = [];
     this.voiceRun = 0;

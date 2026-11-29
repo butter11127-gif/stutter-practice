@@ -170,7 +170,7 @@ export default function LiveExperiment() {
         ← 回首頁
       </Link>
       <h1 className="mt-4 text-3xl font-bold">即時對話小實驗</h1>
-      <p className="mt-2 text-muted">電話訂位・巷口食堂</p>
+      <p className="mt-2 text-muted">電話訂位（店家每次隨機）</p>
 
       <section className="mt-6 rounded-2xl border-2 border-line bg-surface p-5">
         <h2 className="font-bold">怎麼用</h2>
@@ -223,7 +223,7 @@ export default function LiveExperiment() {
               type="button"
               onClick={() => {
                 pauseAll();
-                void call.start(level, passcode, voice);
+                void call.start({ scenario: "restaurant", level, passcode, voice, ring: true });
               }}
               className="w-full rounded-2xl bg-accent py-4 text-xl font-bold text-white transition-colors hover:bg-accent-strong"
             >
@@ -233,7 +233,7 @@ export default function LiveExperiment() {
         </section>
       ) : (
         <section className="mt-6 rounded-3xl bg-foreground p-6 text-center text-white">
-          <p className="text-2xl font-bold">巷口食堂</p>
+          <p className="text-2xl font-bold">{s.info?.peerName ?? "電話訂位"}</p>
           <p className="mt-1 text-white/70 tabular-nums">{inCall ? clock(s.callSec) : STATUS_TEXT[s.status]}</p>
           {s.voice && (
             <p className="mt-1 text-sm text-white/60">

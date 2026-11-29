@@ -17,6 +17,10 @@ export const LIVE_SETTINGS = {
   maxTurnSec: 60,
   /** 一通電話最長幾分鐘（Google 大約 10 分鐘會重設連線） */
   maxCallMin: 8,
+  /** 最多來回幾輪（你說一次、對方回一次算一輪） */
+  maxTurns: 10,
+  /** 電話情境：撥號聲至少響幾秒才接通 */
+  minRingSec: 2.5,
   /** 聲音要比背景音量大幾 dB，才算「有在說話」 */
   marginDb: 9,
   /** 「有在說話」的門檻最低不低於這個音量（dB） */
