@@ -1,14 +1,97 @@
 "use client";
 
-// 里程碑 1 的錄音測試區：錄音、播放、顯示秒數、說話時間和長停頓。
+// 錄音測試區：錄音、播放、顯示秒數、說話時間和長停頓（里程碑 1），
+// 以及把錄音轉成文字（里程碑 2）。
 // 之後做對話畫面時，會沿用同一套錄音功能（lib/audio/useRecorder.ts）。
 
+import { useEffect, useState, type ReactNode } from "react";
 import { ANALYSIS_SETTINGS, type AnalysisResult } from "@/lib/audio/analysis";
 import {
   MAX_RECORDING_SEC,
   useRecorder,
   type Recording,
 } from "@/lib/audio/useRecorder";
+import { apiErrorInfo, type ApiErrorInfo } from "@/lib/apiErrors";
+import PasscodeForm from "@/components/PasscodeForm";
+import { savePasscode, usePasscode } from "@/lib/passcode";
+import {
+  requestTranscription,
+  TranscribeError,
+  type TranscriptResult,
+} from "@/lib/transcribeClient";
+
+type TranscriptState =
+  | { url: string; status: "done"; result: TranscriptResult }
+  | { url: string; status: "error"; error: ApiErrorInfo };
+
+function TranscriptSection({
+  state,
+  loading,
+  needPasscode,
+  wrongPasscode,
+  onPasscodeSaved,
+  onRetry,
+}: {
+  state: TranscriptState | null;
+  loading: boolean;
+  needPasscode: boolean;
+  wrongPasscode: boolean;
+  onPasscodeSaved: () => void;
+  onRetry: () => void;
+}) {
+  let body: ReactNode = null;
+  if (needPasscode) {
+    body = <PasscodeForm wrong={wrongPasscode} onSaved={onPasscodeSaved} />;
+  } else if (loading) {
+    body = (
+      <p className="mt-2 flex items-center gap-2 text-muted">
+        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+        正在轉成文字…
+      </p>
+    );
+  } else if (state?.status === "error") {
+    body = (
+      <div
+        role="alert"
+        className="mt-2 rounded-xl border-2 border-accent/40 bg-accent-soft px-4 py-3"
+      >
+        <p className="font-bold">{state.error.title}</p>
+        <p className="mt-1">{state.error.nextStep}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 rounded-lg border-2 border-line bg-surface px-4 py-1.5 font-bold transition-colors hover:border-accent/50"
+        >
+          再試一次
+        </button>
+      </div>
+    );
+  } else if (state?.status === "done") {
+    body = (
+      <>
+        {state.result.text ? (
+          <p className="mt-2 rounded-xl bg-background px-4 py-3 text-lg leading-relaxed">
+            {state.result.text}
+          </p>
+        ) : (
+          <p className="mt-2 text-muted">沒有辨識出文字。</p>
+        )}
+        <details className="mt-2 text-sm text-muted">
+          <summary className="cursor-pointer">轉文字的技術資訊</summary>
+          <p className="mt-2">模型：{state.result.model}</p>
+          <p className="mt-1">原始輸出（轉繁體前）：{state.result.rawText || "（空白）"}</p>
+        </details>
+      </>
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <h4 className="font-bold">轉成文字</h4>
+      {body}
+    </div>
+  );
+}
 
 function clock(sec: number): string {
   const s = Math.floor(sec);
@@ -117,12 +200,19 @@ function Timeline({ analysis }: { analysis: AnalysisResult }) {
   );
 }
 
-function Result({ recording }: { recording: Recording }) {
+function Result({
+  recording,
+  transcript,
+}: {
+  recording: Recording;
+  transcript: ReactNode;
+}) {
   const a = recording.analysis;
   return (
     <div className="mt-8 border-t border-line pt-6">
       <h3 className="text-lg font-bold">剛才的錄音</h3>
       <audio controls src={recording.url} className="mt-3 w-full" />
+      {transcript}
 
       {recording.hitMaxLength && (
         <p className="mt-3 rounded-xl bg-accent-soft px-4 py-2 text-sm">
@@ -186,6 +276,49 @@ export default function RecorderTest() {
   const isRecording = status === "recording";
   const isStarting = status === "starting";
 
+  // 錄完就自動送去轉成文字
+  const passcode = usePasscode();
+  const [transcript, setTranscript] = useState<TranscriptState | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!recording || !passcode) return;
+    let cancelled = false;
+    const url = recording.url;
+    requestTranscription(recording.blob, passcode)
+      .then((result) => {
+        if (!cancelled) setTranscript({ url, status: "done", result });
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const error =
+          e instanceof TranscribeError ? e.info : apiErrorInfo("ai-error");
+        if (error.code === "passcode-wrong") savePasscode("");
+        setTranscript({ url, status: "error", error });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [recording, passcode, attempt]);
+
+  const current =
+    recording && transcript?.url === recording.url ? transcript : null;
+  const transcriptNode = (
+    <TranscriptSection
+      state={current}
+      loading={!!recording && !!passcode && !current}
+      needPasscode={!passcode}
+      wrongPasscode={
+        current?.status === "error" && current.error.code === "passcode-wrong"
+      }
+      onPasscodeSaved={() => setTranscript(null)}
+      onRetry={() => {
+        setTranscript(null);
+        setAttempt((n) => n + 1);
+      }}
+    />
+  );
+
   const label = isRecording
     ? "說完了，按這裡結束"
     : isStarting
@@ -243,7 +376,9 @@ export default function RecorderTest() {
         </div>
       )}
 
-      {recording && !isRecording && <Result recording={recording} />}
+      {recording && !isRecording && (
+        <Result recording={recording} transcript={transcriptNode} />
+      )}
     </section>
   );
 }

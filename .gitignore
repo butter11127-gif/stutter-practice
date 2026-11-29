@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -42,3 +43,6 @@ next-env.d.ts
 
 # claude code 個人設定
 .claude/settings.local.json
+
+# 聲音試聽片段（小實驗用，隨時可以重新產生，不放進 git）
+/public/voice-samples/

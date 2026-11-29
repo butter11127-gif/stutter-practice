@@ -22,6 +22,7 @@ export type RecorderStatus =
 
 export type Recording = {
   url: string;
+  blob: Blob;
   mimeType: string;
   durationSec: number;
   analysis: AnalysisResult;
@@ -149,7 +150,8 @@ export function useRecorder() {
       rec.onerror = () => fail(micError("unknown"));
       rec.onstop = () => {
         const type = rec.mimeType || mimeType || "audio/webm";
-        const url = URL.createObjectURL(new Blob(chunks, { type }));
+        const blob = new Blob(chunks, { type });
+        const url = URL.createObjectURL(blob);
         urlRef.current = url;
         const durationSec = frames.length
           ? frames[frames.length - 1].t + FRAME_SEC
@@ -160,6 +162,7 @@ export function useRecorder() {
         setLevel(0);
         setRecording({
           url,
+          blob,
           mimeType: type,
           durationSec,
           analysis: analyzeFrames(frames, FRAME_SEC, durationSec),
