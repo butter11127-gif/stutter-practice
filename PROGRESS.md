@@ -86,14 +86,18 @@
 ## 換電腦怎麼接著做
 
 1. **新電腦先裝好工具**：Node.js（舊電腦用的是 v24，裝官網的 LTS 版就好）、Git、Claude Code。
-2. **把專案資料夾搬過去**（用 GitHub 下載，或用壓縮檔）。`node_modules`、`.next` 這兩個資料夾不用搬，很大，而且在新電腦會自動重新產生。
+2. **從 GitHub 下載專案**：專案放在你的私人儲存庫 https://github.com/butter11127-gif/stutter-practice （2026-11-30 上傳，只有你看得到）。在新電腦打開 PowerShell，先切到想放專案的地方（例如桌面），再下載：
+   - `cd "$env:USERPROFILE\Desktop"`
+   - `git clone https://github.com/butter11127-gif/stutter-practice.git 口吃demo`
+   - 會跳出 GitHub 登入視窗，登入後就會下載到桌面的「口吃demo」資料夾。`node_modules`、`.next` 不在 GitHub 上，下一步會自動產生。
 3. **另外帶 `.env.local`**：裡面有 Gemini 金鑰和 Demo 通行碼，**不在 git 裡，也不要放上 GitHub 或雲端硬碟**。用隨身碟複製過去，或在新電腦的專案資料夾裡新建一個，內容兩行：
    - `GEMINI_API_KEY=`（金鑰，可以到 Google AI Studio 的 API 金鑰頁面再複製一次）
    - `DEMO_PASSCODE=`（你自己設定的通行碼）
 4. **在新電腦安裝套件、啟動網站**：在專案資料夾打開 PowerShell，先跑 `npm install`（等它跑完），再開一個獨立的 PowerShell 視窗跑 `npm run dev`，看到 `Ready` 後打開 http://localhost:3000 。
 5. **第一次在新電腦練習時**，網頁會再請你輸入一次 Demo 通行碼（通行碼是記在每台電腦的瀏覽器裡）。
 6. **叫 Claude 接著做**：在新電腦打開 Claude Code、選這個專案資料夾，跟它說「請先讀 CLAUDE.md 和 PROGRESS.md，告訴我目前進度和下一步」。
-7. （可省略）實驗頁 `/lab/live` 的 30 個聲音試聽檔在 `public/voice-samples/`，沒有放進 git。需要試聽的話，可以把這個資料夾一起複製，或請 Claude 重新產生（要花一點 API 費用）。
+7. **兩台電腦輪流做的話**：每次做完一段，請 Claude「存檔並上傳到 GitHub」（commit ＋ push）；換到另一台電腦開始前，先請 Claude「從 GitHub 下載最新進度」（git pull）。不要兩台同時改，才不會打架。
+8. （可省略）實驗頁 `/lab/live` 的 30 個聲音試聽檔在 `public/voice-samples/`，沒有放進 git。需要試聽的話，可以把這個資料夾一起複製，或請 Claude 重新產生（要花一點 API 費用）。
 
 ## 檔案說明
 
