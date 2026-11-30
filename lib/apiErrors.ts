@@ -28,7 +28,7 @@ const ERRORS: Record<
     status: 500,
     title: "網站還沒設定 Demo 通行碼",
     nextStep:
-      "請在 .env.local 檔案裡填上 DEMO_PASSCODE，存檔後重新整理這一頁。",
+      "請網站管理者設定 DEMO_PASSCODE（自己電腦上是 .env.local；正式網站是 Vercel 的 Environment Variables，改完要重新部署）。",
   },
   "passcode-wrong": {
     status: 401,
@@ -39,7 +39,7 @@ const ERRORS: Record<
     status: 500,
     title: "網站還沒設定 AI 金鑰",
     nextStep:
-      "請在 .env.local 檔案裡填上 GEMINI_API_KEY，存檔後重新整理這一頁。",
+      "請網站管理者設定 GEMINI_API_KEY（自己電腦上是 .env.local；正式網站是 Vercel 的 Environment Variables，改完要重新部署）。",
   },
   "no-audio": {
     status: 400,
@@ -60,7 +60,7 @@ const ERRORS: Record<
     status: 502,
     title: "AI 金鑰無效或沒有權限",
     nextStep:
-      "請確認 .env.local 裡的 GEMINI_API_KEY 有完整複製，而且金鑰所在的專案已經開通付費方案。",
+      "請網站管理者確認 GEMINI_API_KEY 有完整複製（.env.local 或 Vercel 的 Environment Variables），而且金鑰所在的專案已經開通付費方案。",
   },
   "ai-quota": {
     status: 503,
