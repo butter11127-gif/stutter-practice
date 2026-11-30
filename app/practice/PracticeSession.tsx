@@ -6,7 +6,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import BottomNav from "@/components/BottomNav";
 import PasscodeForm from "@/components/PasscodeForm";
+import { NAV_SPACE } from "@/lib/ui";
 import { LiveCall, type LiveCallState } from "@/lib/live/LiveCall";
 import { WAIT_SEC } from "@/lib/live/settings";
 import { savePasscode, usePasscode } from "@/lib/passcode";
@@ -30,7 +32,7 @@ export default function PracticeSession() {
 
   if (!scenario || !level) {
     return (
-      <div className="rounded-3xl border-2 border-line bg-surface p-6 text-center sm:p-8">
+      <div className="card p-6 text-center sm:p-8">
         <p className="text-lg">找不到你選的情境或難度，請回首頁重新選擇。</p>
         <Link href="/" className={`mt-8 ${linkButton}`}>
           ← 回首頁重新選擇
@@ -47,7 +49,7 @@ function RealisticGuideBox({ scenario }: { scenario: Scenario }) {
   const guide = REALISTIC_GUIDE[scenario.isPhoneCall ? "phone" : "interview"];
   const endButton = scenario.isPhoneCall ? "結束" : "結束面試";
   return (
-    <div className="mt-4 rounded-2xl border-2 border-line px-4 py-3">
+    <div className="mt-4 rounded-2xl bg-background px-4 py-3">
       <h2 className="font-bold">這個難度會遇到真實生活裡的壓力</h2>
       <ul className="mt-1.5 space-y-0.5">
         {guide.pressures.map((t) => (
@@ -164,7 +166,7 @@ function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Le
     ["✋", phone ? "想停下來，隨時按紅色的「結束」。" : "想停下來，隨時按「結束面試」。"],
   ];
   return (
-    <div className="rounded-3xl border-2 border-line bg-surface p-5 sm:p-8">
+    <div className="card p-5 sm:p-8">
       <Heading scenario={scenario} level={level} />
       {level.id === "realistic" && <RealisticGuideBox scenario={scenario} />}
       <p className="mt-4 rounded-2xl bg-accent-soft px-4 py-3 text-center">
@@ -210,8 +212,9 @@ function EndScreen({
   const talked = s.userTurns > 0;
   const peer = s.info?.peerName ?? scenario.aiRole;
   return (
-    <div>
-      <div className="rounded-3xl border-2 border-line bg-surface p-6 text-center sm:p-8">
+    <div className={NAV_SPACE}>
+      <BottomNav />
+      <div className="card p-6 text-center sm:p-8">
         {failed ? (
           <>
             <p className="text-4xl" aria-hidden>

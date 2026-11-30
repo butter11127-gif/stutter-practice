@@ -11,6 +11,8 @@ export type PracticeReport = ReportCore & {
   scenarioId: string;
   levelId: string;
   feedback: Feedback;
+  /** 「載入範例資料」產生的範例紀錄（沒有錄音） */
+  sample?: boolean;
   /** 整通對話（你說的話是報告逐字稿） */
   lines: { id: number; who: "ai" | "user"; text: string }[];
 };

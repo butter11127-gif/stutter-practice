@@ -26,7 +26,7 @@ export default function PasscodeForm({
         savePasscode(v);
         onSaved();
       }}
-      className="mt-2 rounded-xl bg-accent-soft p-4"
+      className="mt-2 rounded-[1.75rem] bg-accent-soft p-5"
     >
       <label htmlFor="demo-passcode" className="font-bold">
         {wrong ? "通行碼不對，請重新輸入" : "請輸入 Demo 通行碼"}
@@ -44,13 +44,13 @@ export default function PasscodeForm({
           spellCheck={false}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="min-w-0 flex-1 rounded-lg border-2 border-line bg-surface px-3 py-2"
+          className="min-w-0 flex-1 rounded-full border-2 border-line bg-surface px-4 py-2"
         />
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
           aria-pressed={show}
-          className="rounded-lg border-2 border-line bg-surface px-3 py-2 text-sm font-bold transition-colors hover:border-accent/50"
+          className="rounded-full border-2 border-line bg-surface px-4 py-2 text-sm font-bold transition-colors hover:border-accent/50"
         >
           {show ? "隱藏" : "顯示"}
         </button>

@@ -9,7 +9,7 @@ import type { ReportResult } from "@/lib/report/useReport";
 
 function duration(sec: number): string {
   const s = Math.round(sec);
-  return s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`;
+  return s >= 60 ? `${Math.floor(s / 60)}分${s % 60}秒` : `${s}秒`;
 }
 
 const MARK_STYLE: Record<string, string> = {
@@ -92,7 +92,7 @@ function PlayButton({ clips }: { clips: Blob[] }) {
 function IssueItem({ issue, peer, audio }: { issue: Issue; peer: string; audio: Map<number, Blob> }) {
   const clips = issue.parts.flatMap((p) => (p.who === "user" && audio.get(p.lineId) ? [audio.get(p.lineId)!] : []));
   return (
-    <li className="flex items-start justify-between rounded-2xl border-2 border-line bg-surface px-4 py-3">
+    <li className="flex items-start justify-between card px-4 py-3">
       <div className="min-w-0 space-y-1">
         {issue.parts.map((p, i) =>
           p.who === "user" ? (
@@ -124,7 +124,7 @@ export default function ReportView({
 }) {
   if (status === "failed") {
     return (
-      <section className="mt-6 rounded-3xl border-2 border-line bg-surface p-6 text-center">
+      <section className="mt-6 card p-6 text-center">
         <p className="text-lg font-bold">這次的報告沒辦法整理出來</p>
         <p className="mt-1 text-sm text-muted">可能是網路不穩，請再練一次。</p>
       </section>
@@ -132,7 +132,7 @@ export default function ReportView({
   }
   if (status === "working" || !result) {
     return (
-      <section className="mt-6 rounded-3xl border-2 border-line bg-surface p-6 text-center" aria-live="polite">
+      <section className="mt-6 card p-6 text-center" aria-live="polite">
         <p className="text-lg font-bold">正在整理報告…</p>
         <p className="mt-1 text-sm text-muted">大約需要幾秒鐘</p>
       </section>
@@ -153,9 +153,9 @@ export default function ReportView({
       <h2 className="text-xl font-bold">練習報告</h2>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {cards.map(([label, value, unit]) => (
-          <div key={label} className="rounded-2xl border-2 border-line bg-surface px-3 py-3 text-center">
+          <div key={label} className="card px-3 py-3 text-center">
             <p className="text-sm text-muted">{label}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">
+            <p className="mt-1 whitespace-nowrap text-xl font-bold tabular-nums sm:text-2xl">
               {value}
               {unit && <span className="ml-1 text-sm font-normal text-muted">{unit}</span>}
             </p>
@@ -164,7 +164,7 @@ export default function ReportView({
       </div>
       {report.simplified && <p className="mt-2 text-xs text-muted">這次部分數字用簡易方式計算。</p>}
 
-      <div className="mt-4 rounded-2xl border-2 border-line bg-surface px-4 py-3">
+      <div className="mt-4 card px-4 py-3">
         <p className="text-sm font-bold text-muted">容易卡住的音</p>
         {report.sounds.length ? (
           <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
@@ -181,7 +181,7 @@ export default function ReportView({
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-accent-soft px-4 py-3">
+      <div className="mt-4 rounded-[1.75rem] bg-accent-soft px-5 py-4">
         <p className="font-bold">💬 做得好</p>
         <ul className="mt-1 space-y-1">
           {report.feedback.good.map((g, i) => (

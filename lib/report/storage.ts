@@ -46,6 +46,53 @@ export async function listReports(): Promise<SavedPractice[]> {
     }));
 }
 
+/** 讀一次練習（含錄音）；找不到回傳 null */
+export async function getPractice(id: string): Promise<SavedPractice | null> {
+  return (await listReports()).find((p) => p.report.id === id) ?? null;
+}
+
+function run(stores: string[], work: (tx: IDBTransaction) => void): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(stores, "readwrite");
+        work(tx);
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      }),
+  );
+}
+
+/** 刪掉一次練習（報告和錄音一起刪） */
+export async function deleteReport(id: string): Promise<void> {
+  const keys = (await getPractice(id))?.audio.map((a) => `${id}:${a.lineId}`) ?? [];
+  await run(["reports", "audio"], (tx) => {
+    tx.objectStore("reports").delete(id);
+    for (const k of keys) tx.objectStore("audio").delete(k);
+  });
+}
+
+/** 加入範例資料（已經有的會被同 id 的覆蓋，不會重複） */
+export async function addSampleReports(): Promise<void> {
+  const { makeSampleReports } = await import("./samples");
+  const samples = makeSampleReports(new Date());
+  await run(["reports"], (tx) => {
+    for (const r of samples) tx.objectStore("reports").put(r);
+  });
+}
+
+/** 清除所有範例資料 */
+export async function clearSampleReports(): Promise<void> {
+  const ids = (await listReports()).filter((p) => p.report.sample).map((p) => p.report.id);
+  await run(["reports"], (tx) => {
+    for (const id of ids) tx.objectStore("reports").delete(id);
+  });
+}
+
 /** 存一次練習的報告和每段話的錄音（key：對話紀錄的行編號）。成功回傳 true */
 export async function saveReport(report: PracticeReport, audio: Map<number, Blob>): Promise<boolean> {
   try {

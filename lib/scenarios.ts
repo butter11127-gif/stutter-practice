@@ -108,6 +108,13 @@ export const REALISTIC_GUIDE: Record<"phone" | "interview", RealisticGuide> = {
   },
 };
 
+/**
+ * 2026-11-30 使用者決定：目前只開放兩個電話情境，難度一律「真實」。
+ * 面試、友善、一般只是首頁不顯示，程式和角色設定都留著，要開回來改這兩行。
+ */
+export const ACTIVE_SCENARIOS: Scenario[] = SCENARIOS.filter((s) => s.isPhoneCall);
+export const PRACTICE_LEVEL: LevelId = "realistic";
+
 export function findScenario(id: string | null): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);
 }
