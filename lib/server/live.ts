@@ -4,9 +4,10 @@ import "server-only";
 // 真正的金鑰只在伺服器上；臨時通行證 1 分鐘內要用、只能開一通電話、30 分鐘後失效，
 // 而且角色設定、聲音、「說完了」的判斷方式都鎖在通行證裡，瀏覽器改不了。
 
-import { AudioTranscriptionConfigMode, GoogleGenAI, Modality } from "@google/genai";
+import { AudioTranscriptionConfigMode, Behavior, GoogleGenAI, Modality } from "@google/genai";
 import type { LevelId, ScenarioId } from "@/lib/scenarios";
-import { LIVE_MODEL } from "@/lib/live/settings";
+import { PRESSURE_TOOL, pickPressureBudget } from "@/lib/live/pressure";
+import { LIVE_MODEL, REALISTIC } from "@/lib/live/settings";
 import { pickRandomVoice, type VoiceName } from "@/lib/live/voices";
 import { AppError } from "@/lib/server/http";
 import { systemPrompt } from "@/lib/server/prompts";
@@ -31,7 +32,15 @@ export async function createLiveToken(opts: {
 
   const voice = opts.voice ?? pickRandomVoice();
   const setting = await makeSetting(opts.scenario);
-  const instruction = await systemPrompt(opts.scenario, opts.level, setting.values, todayInTaiwan());
+  // 「真實」難度：這通電話要安排幾次壓力事件，AI 每做一次用 report_pressure 回報
+  const realistic = opts.level === "realistic";
+  const pressureBudget = realistic ? pickPressureBudget(REALISTIC.pressureMin, REALISTIC.pressureMax) : 0;
+  const instruction = await systemPrompt(
+    opts.scenario,
+    opts.level,
+    { ...setting.values, 壓力次數: String(pressureBudget) },
+    todayInTaiwan(),
+  );
   const vocabulary = [
     ...new Set([...BASE_VOCABULARY, ...SCENARIO_VOCABULARY[opts.scenario], ...setting.vocabulary]),
   ].slice(0, 100);
@@ -60,6 +69,27 @@ export async function createLiveToken(opts: {
             {
               functionDeclarations: [
                 { name: "end_call", description: "在你說完道別的話之後呼叫，掛斷這通電話。" },
+                ...(realistic
+                  ? [
+                      {
+                        name: PRESSURE_TOOL,
+                        description: "每做完一次壓力事件，說完那句話之後呼叫，回報是哪一種。",
+                        // 不用停下來等回覆（官方文件：gemini-3.8-live 支援），回覆會安靜地加進對話裡
+                        behavior: Behavior.NON_BLOCKING,
+                        parametersJsonSchema: {
+                          type: "object",
+                          properties: {
+                            type: {
+                              type: "string",
+                              enum: ["silence", "rush", "interrupt", "wrong_guess"],
+                              description: "silence 沉默時問還在嗎、rush 催促、interrupt 打斷並問下一題、wrong_guess 幫忙接話而且猜錯",
+                            },
+                          },
+                          required: ["type"],
+                        },
+                      },
+                    ]
+                  : []),
               ],
             },
           ],
@@ -68,5 +98,12 @@ export async function createLiveToken(opts: {
     },
   });
   if (!token.name) throw new AppError("ai-error");
-  return { token: token.name, model: LIVE_MODEL, voice, info: setting.info, source: setting.source };
+  return {
+    token: token.name,
+    model: LIVE_MODEL,
+    voice,
+    info: setting.info,
+    source: setting.source,
+    pressureBudget,
+  };
 }

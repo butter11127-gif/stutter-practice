@@ -4,12 +4,21 @@
 // 「什麼時候算你說完了」由這裡決定：安靜超過 waitSec 秒，才告訴 Google「換你說」。
 // Google 自己的判斷已經關掉，所以對方不會在你卡住時自己插嘴。
 
-import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
+import { FunctionResponseScheduling, GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 import { apiErrorInfo, isApiErrorInfo } from "@/lib/apiErrors";
 import { classifyMicError, micError } from "@/lib/audio/micErrors";
 import type { PracticeInfo } from "@/lib/practiceTypes";
 import type { LevelId, ScenarioId } from "@/lib/scenarios";
-import { LIVE_SETTINGS } from "@/lib/live/settings";
+import {
+  PRESSURE_TOOL,
+  isGoodbye,
+  nudgeText,
+  pressureReply,
+  shouldNudge,
+  toPressureType,
+  type PressureEvent,
+} from "@/lib/live/pressure";
+import { LIVE_SETTINGS, REALISTIC } from "@/lib/live/settings";
 
 export type CallStatus =
   | "idle"
@@ -151,6 +160,14 @@ export class LiveCall {
   private endRequested = false;
   private endTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // 「真實」難度：壓力事件、你還沒開口時提醒對方
+  private realistic = false;
+  private pressureBudget = 0;
+  private pressureEvents: PressureEvent[] = [];
+  private listenSince = 0;
+  private nudgedThisWait = false;
+  private nudges = 0;
+
   constructor(waitSec: number) {
     this.state = {
       status: "idle",
@@ -175,6 +192,12 @@ export class LiveCall {
   };
   /** 你每段話的音量紀錄（練習報告用） */
   getTurnStats = (): UserTurnStats[] => this.turnStats;
+  /** 「真實」難度的壓力事件，text 是當時對方說的那一行（練習報告用） */
+  getPressureEvents = (): (PressureEvent & { text: string })[] =>
+    this.pressureEvents.map((e) => ({
+      ...e,
+      text: this.state.lines.find((l) => l.id === e.lineId)?.text ?? "",
+    }));
   private set(patch: Partial<LiveCallState>) {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((l) => l());
@@ -187,6 +210,7 @@ export class LiveCall {
   async start(opts: StartOptions) {
     if (this.state.status !== "idle") return;
     this.ring = !!opts.ring;
+    this.realistic = opts.level === "realistic";
     this.set({ status: "connecting", error: null, lines: [], endNote: "" });
 
     // 1. 麥克風
@@ -260,8 +284,15 @@ export class LiveCall {
             : null;
         return this.fail(isApiErrorInfo(err) ? err : apiErrorInfo("ai-error"));
       }
-      const got = body as { token: string; model: string; voice?: string; info?: PracticeInfo };
+      const got = body as {
+        token: string;
+        model: string;
+        voice?: string;
+        info?: PracticeInfo;
+        pressureBudget?: number;
+      };
       ({ token, model } = got);
+      this.pressureBudget = got.pressureBudget ?? 0;
       this.set({ voice: got.voice ?? "", info: got.info ?? null });
     } catch (e) {
       console.error("[live] token failed", e);
@@ -443,6 +474,18 @@ export class LiveCall {
       this.preroll.push({ chunk, db });
       if (this.preroll.length > LIVE_SETTINGS.prerollChunks) this.preroll.shift();
       if (this.voiceRun >= LIVE_SETTINGS.startChunks) this.startUserTurn();
+      else if (
+        this.realistic &&
+        shouldNudge({
+          silentMs: Date.now() - this.listenSince,
+          nudgeSec: REALISTIC.silenceNudgeSec,
+          nudgedThisWait: this.nudgedThisWait,
+          nudgesSoFar: this.nudges,
+          maxNudges: REALISTIC.maxNudgesPerCall,
+          ending: this.endRequested,
+        })
+      )
+        return this.sendNudge();
       this.set({ micLevel });
       return;
     }
@@ -483,6 +526,7 @@ export class LiveCall {
     this.turnStats.push({ startAt: this.turnStartAt, endAt: 0, chunkDb: this.preroll.map((p) => p.db) });
     this.preroll = [];
     this.silenceMs = 0;
+    this.nudgedThisWait = false;
     this.userRaw = "";
     const id = this.nextLineId++;
     this.userLineId = id;
@@ -515,10 +559,26 @@ export class LiveCall {
     if (m.goAway) console.warn("[live] goAway", m.goAway);
 
     const calls = m.toolCall?.functionCalls ?? [];
+    if (m.toolCallCancellation) console.info("[live] toolCallCancellation", m.toolCallCancellation.ids);
     if (calls.length) {
+      console.info(
+        "[live] toolCall",
+        calls.map((f) => `${f.name} ${JSON.stringify(f.args ?? {})}`).join("; "),
+        `| 對方這一行：${cleanAiText(this.aiRaw)}`,
+      );
       // 回覆收到，避免對方一直等
       this.session?.sendToolResponse({
-        functionResponses: calls.map((f) => ({ id: f.id, name: f.name, response: { result: "ok" } })),
+        functionResponses: calls.map((f) =>
+          f.name === PRESSURE_TOOL
+            ? {
+                id: f.id,
+                name: f.name,
+                response: this.onPressureReported(f.args?.type),
+                // 官方文件把 SILENT 寫在 response 裡、套件則有這個欄位，兩個都放，確保對方不會因為這個回覆又開口
+                scheduling: FunctionResponseScheduling.SILENT,
+              }
+            : { id: f.id, name: f.name, response: { result: "ok" } },
+        ),
       });
       if (calls.some((f) => f.name === "end_call")) this.onPeerWantsToEnd();
     }
@@ -544,6 +604,33 @@ export class LiveCall {
       this.aiTurnDone = true;
       this.checkAiDone();
     }
+  }
+
+  /** 對方做了一次壓力事件：記下來，回覆它已經幾次、還可以幾次（安靜地加進對話，不讓它再開口） */
+  private onPressureReported(type: unknown) {
+    this.pressureEvents.push({ type: toPressureType(type), at: Date.now(), lineId: this.aiLineId });
+    console.info("[live] pressure", type, `${this.pressureEvents.length}/${this.pressureBudget}`);
+    return {
+      result: pressureReply(this.pressureEvents.length, this.pressureBudget),
+      scheduling: "SILENT",
+    };
+  }
+
+  /** 換你說了、但你一直沒開口：偷偷告訴對方，讓它決定要不要問「喂？還在嗎？」 */
+  private sendNudge() {
+    if (!this.session) return;
+    this.nudgedThisWait = true;
+    this.nudges++;
+    this.aiTurnDone = false;
+    this.replyingToUser = false;
+    this.aiLineId = null;
+    this.turnEndAt = Date.now();
+    this.set({ status: "thinking", micLevel: 0 });
+    console.info("[live] nudge", this.nudges);
+    this.session.sendClientContent({
+      turns: [{ role: "user", parts: [{ text: nudgeText(REALISTIC.silenceNudgeSec) }] }],
+      turnComplete: true,
+    });
   }
 
   /** 對方說要掛電話了：等道別的話播完再掛 */
@@ -576,6 +663,8 @@ export class LiveCall {
     const id = this.nextLineId++;
     this.aiLineId = id;
     this.aiRaw = "";
+    // 對方有時先回報壓力事件、才開始說那句話：補上是哪一行
+    for (const e of this.pressureEvents) if (e.lineId === null) e.lineId = id;
     this.set({ lines: [...this.state.lines, { id, who: "ai", text: "" }] });
     return id;
   }
@@ -641,11 +730,17 @@ export class LiveCall {
     if (!this.aiTurnDone) return;
     const s = this.state.status;
     if (s !== "thinking" && s !== "ai-speaking") return;
+    // 保險：對方已經道別、但忘了呼叫 end_call（2026-11-30 測試時遇過一次），一樣掛電話
+    if (this.aiLineId !== null && isGoodbye(cleanAiText(this.aiRaw))) {
+      console.info("[live] goodbye without end_call");
+      return this.onPeerWantsToEnd();
+    }
     if (this.state.userTurns >= LIVE_SETTINGS.maxTurns)
       return this.hangUp(`已經來回 ${LIVE_SETTINGS.maxTurns} 輪，先練習到這裡。`);
     // aiLineId 留到你下次說完才清掉：對方的字幕有時會比聲音晚到
     this.preroll = [];
     this.voiceRun = 0;
+    this.listenSince = Date.now();
     this.set({ status: "listening" });
   }
 }

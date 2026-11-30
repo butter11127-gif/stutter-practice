@@ -74,6 +74,40 @@ export const LEVELS: Level[] = [
   },
 ];
 
+/** 「真實」難度開始前的說明：會遇到什麼、可以怎麼應對。phone＝電話情境，interview＝面試 */
+export type RealisticGuide = { pressures: string[]; replies: string[] };
+
+export const REALISTIC_GUIDE: Record<"phone" | "interview", RealisticGuide> = {
+  phone: {
+    pressures: [
+      "對方趕時間，可能催你說快一點",
+      "你還沒講完，對方就問下一題",
+      "對方幫你接話，有時候猜錯",
+      "你卡住太久，對方會問「喂？還在嗎？」",
+    ],
+    replies: [
+      "「不好意思，請等我一下。」",
+      "「我說話有時候會卡住，請給我一點時間。」",
+      "「不是，是禮拜六。」",
+      "被打斷了，就繼續把自己的話說完",
+    ],
+  },
+  interview: {
+    pressures: [
+      "面試官趕時間，可能請你說快一點",
+      "你還沒講完，面試官就問下一題",
+      "面試官幫你接話，有時候猜錯",
+      "你卡住太久，面試官會問「……還是我換個問題？」",
+    ],
+    replies: [
+      "「不好意思，請等我一下。」",
+      "「我說話有時候會卡住，請給我一點時間。」",
+      "「不好意思，我剛剛的意思是……」",
+      "被打斷了，就繼續把自己的話說完",
+    ],
+  },
+};
+
 export function findScenario(id: string | null): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);
 }

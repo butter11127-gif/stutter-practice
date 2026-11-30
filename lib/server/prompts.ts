@@ -22,11 +22,11 @@ function section(md: string, title: string): string {
   return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
 }
 
-/** 拿掉「# 標題」那一行，只留內容 */
+/** 拿掉「# 標題」和「可以用的大括號：」那一行，只留內容 */
 function body(md: string): string {
   return md
     .split(/\r?\n/)
-    .filter((l) => !/^#\s/.test(l))
+    .filter((l) => !/^#\s/.test(l) && !l.startsWith("可以用的大括號"))
     .join("\n")
     .trim();
 }
@@ -68,7 +68,7 @@ export async function systemPrompt(
   ]);
   return [
     fill(section(scenario, "角色設定"), values),
-    body(lv),
+    fill(body(lv), values),
     body(common),
     `今天是 ${today}。`,
   ].join("\n\n");

@@ -10,7 +10,7 @@ import PasscodeForm from "@/components/PasscodeForm";
 import { LiveCall, type LiveCallState } from "@/lib/live/LiveCall";
 import { WAIT_SEC } from "@/lib/live/settings";
 import { savePasscode, usePasscode } from "@/lib/passcode";
-import { findLevel, findScenario, type Level, type Scenario } from "@/lib/scenarios";
+import { REALISTIC_GUIDE, findLevel, findScenario, type Level, type Scenario } from "@/lib/scenarios";
 import { useHydrated } from "@/lib/useHydrated";
 import InterviewScreen from "./InterviewScreen";
 import PhoneCallScreen from "./PhoneCallScreen";
@@ -36,31 +36,29 @@ export default function PracticeSession() {
       </div>
     );
   }
-  if (level.id === "realistic") return <RealisticComingSoon scenario={scenario} />;
   // 換情境或難度時，整個重新開始
   return <Session key={`${scenario.id}-${level.id}`} scenario={scenario} level={level} />;
 }
 
-function RealisticComingSoon({ scenario }: { scenario: Scenario }) {
+/** 「真實」難度開始前的說明：會遇到什麼、可以怎麼應對 */
+function RealisticGuideBox({ scenario }: { scenario: Scenario }) {
+  const guide = REALISTIC_GUIDE[scenario.isPhoneCall ? "phone" : "interview"];
+  const endButton = scenario.isPhoneCall ? "結束" : "結束面試";
   return (
-    <div className="rounded-3xl border-2 border-line bg-surface p-6 text-center sm:p-8">
-      <p className="text-4xl" aria-hidden>
-        🚧
-      </p>
-      <h1 className="mt-3 text-2xl font-bold">「真實」難度還在製作中</h1>
-      <p className="mt-3 text-muted">
-        下一個階段會加上催促、打斷、幫你接話（有時猜錯）這些真實狀況。
-        <br />
-        現在可以先用「一般」難度練習{scenario.title}。
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link href={`/practice?scenario=${scenario.id}&level=normal`} className={primaryButton}>
-          改用「一般」難度
-        </Link>
-        <Link href="/" className={linkButton}>
-          ← 回首頁
-        </Link>
-      </div>
+    <div className="mt-4 rounded-2xl border-2 border-line px-4 py-3">
+      <h2 className="font-bold">這個難度會遇到真實生活裡的壓力</h2>
+      <ul className="mt-1.5 space-y-0.5">
+        {guide.pressures.map((t) => (
+          <li key={t}>・{t}</li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-sm text-muted">這些都不是針對你，隨時可以按「{endButton}」。</p>
+      <h2 className="mt-3 font-bold">可以試試這樣應對</h2>
+      <ul className="mt-1.5 space-y-0.5">
+        {guide.replies.map((t) => (
+          <li key={t}>・{t}</li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -159,6 +157,7 @@ function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Le
   return (
     <div className="rounded-3xl border-2 border-line bg-surface p-5 sm:p-8">
       <Heading scenario={scenario} level={level} />
+      {level.id === "realistic" && <RealisticGuideBox scenario={scenario} />}
       <p className="mt-4 rounded-2xl bg-accent-soft px-4 py-3 text-center">
         這次的{phone ? "店家、公司" : "公司、職缺"}和細節都是隨機編的，
         {phone ? "撥號時" : "開始時"}會出現「任務卡」，提醒你這次要說什麼。

@@ -32,9 +32,6 @@ export async function POST(req: Request) {
   } catch {
     // 沒帶就用預設：電話訂位、友善、隨機聲音
   }
-  // 「真實」難度在里程碑 4 才完成，先用「一般」的設定
-  if (level === "realistic") level = "normal";
-
   try {
     const result = await createLiveToken({ scenario, level, voice });
     return NextResponse.json(result);

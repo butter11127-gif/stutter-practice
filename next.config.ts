@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // 用手機測試時，透過 cloudflared 的臨時 https 網址連進來（只影響開發模式）
+  allowedDevOrigins: ["*.trycloudflare.com"],
   // prompts/ 裡的角色設定是在伺服器上讀檔，部署時要一起帶上去
   outputFileTracingIncludes: {
     "/api/live-token": ["./prompts/**/*"],

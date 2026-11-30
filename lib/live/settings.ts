@@ -12,6 +12,17 @@ export const WAIT_SEC: Record<LevelId, number> = {
   realistic: 1.5,
 };
 
+/** 「真實」難度才有的設定 */
+export const REALISTIC = {
+  /** 每通電話安排幾次壓力事件（催促、打斷、猜錯、沉默時插話），在最少～最多之間隨機 */
+  pressureMin: 2,
+  pressureMax: 3,
+  /** 換你說了、但你還沒開口：安靜幾秒，就提醒對方（對方通常會問「喂？還在嗎？」） */
+  silenceNudgeSec: 4,
+  /** 一通電話最多提醒對方幾次 */
+  maxNudgesPerCall: 2,
+} as const;
+
 export const LIVE_SETTINGS = {
   /** 一段話最長幾秒，超過就自動換對方說 */
   maxTurnSec: 60,
