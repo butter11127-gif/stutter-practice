@@ -5,6 +5,8 @@ import "server-only";
 
 import { GoogleGenAI } from "@google/genai";
 import { Converter } from "opencc-js";
+import type { Word } from "@/lib/report/pieces";
+import { wordsFromInteraction } from "@/lib/report/words";
 import { AppError } from "./http";
 
 /** 轉文字用的模型 */
@@ -56,11 +58,14 @@ export type TranscribeResult = {
   /** 模型原本的輸出（除錯用） */
   rawText: string;
   model: string;
+  /** 每個字的時間（要求時才有；練習報告找長停頓用） */
+  words?: Word[];
 };
 
 export async function transcribeAudio(
   audio: Buffer,
   browserMime: string,
+  opts: { words?: boolean } = {},
 ): Promise<TranscribeResult> {
   const mime = toGeminiMime(browserMime);
   if (!mime) throw new AppError("unsupported-format");
@@ -74,7 +79,8 @@ export async function transcribeAudio(
     generation_config: {
       transcription_config: {
         // 逐字模式：保留重複、贅字、說到一半重來（例如「我我我」「嗯」）
-        mode: { type: "verbatim" },
+        // 要字的時間時加 timestamp_granularities（2026-11-30 實測可用；不能跟自訂詞彙一起用）
+        mode: opts.words ? { type: "verbatim", timestamp_granularities: ["word"] } : { type: "verbatim" },
         language_codes: ["cmn-Hans-CN"],
       },
     },
@@ -83,5 +89,10 @@ export async function transcribeAudio(
   });
 
   const rawText = (result.output_text ?? "").trim();
-  return { text: toTraditional(rawText), rawText, model: TRANSCRIBE_MODEL };
+  return {
+    text: toTraditional(rawText),
+    rawText,
+    model: TRANSCRIBE_MODEL,
+    ...(opts.words ? { words: wordsFromInteraction(result, toTraditional) } : {}),
+  };
 }

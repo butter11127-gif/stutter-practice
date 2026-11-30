@@ -13,6 +13,7 @@
     "@google/genai": "^3.6.1",
     "next": "16.4.6",
     "opencc-js": "^1.4.2",
+    "pinyin-pro": "^3.29.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

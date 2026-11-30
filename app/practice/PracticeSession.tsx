@@ -12,8 +12,10 @@ import { WAIT_SEC } from "@/lib/live/settings";
 import { savePasscode, usePasscode } from "@/lib/passcode";
 import { REALISTIC_GUIDE, findLevel, findScenario, type Level, type Scenario } from "@/lib/scenarios";
 import { useHydrated } from "@/lib/useHydrated";
+import { useReport, type ReportState } from "@/lib/report/useReport";
 import InterviewScreen from "./InterviewScreen";
 import PhoneCallScreen from "./PhoneCallScreen";
+import ReportView from "./ReportView";
 import { Transcript, clock } from "./callParts";
 
 const linkButton =
@@ -68,6 +70,13 @@ function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
   const hydrated = useHydrated();
   const [call, setCall] = useState(() => new LiveCall(WAIT_SEC[level.id]));
   const s = useSyncExternalStore(call.subscribe, call.getState, call.getState);
+  const report = useReport(call, s, {
+    scenarioId: scenario.id,
+    levelId: level.id,
+    scenarioTitle: scenario.title,
+    levelTitle: level.title,
+    passcode,
+  });
   const wrongPasscode = s.status === "error" && s.error?.code === "passcode-wrong";
   const over = s.status === "ended" || s.status === "error";
   // 網頁剛載入、還不知道有沒有記住通行碼時，先顯示開始畫面，不要閃出通行碼表單
@@ -122,7 +131,7 @@ function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
   }
 
   if (view === "start") return <StartCard scenario={scenario} level={level} onStart={start} />;
-  if (view === "end") return <EndScreen s={s} scenario={scenario} onAgain={again} />;
+  if (view === "end") return <EndScreen s={s} scenario={scenario} onAgain={again} report={report} />;
   return scenario.isPhoneCall ? (
     <PhoneCallScreen s={s} scenario={scenario} onEnd={end} />
   ) : (
@@ -186,7 +195,17 @@ function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Le
   );
 }
 
-function EndScreen({ s, scenario, onAgain }: { s: LiveCallState; scenario: Scenario; onAgain: () => void }) {
+function EndScreen({
+  s,
+  scenario,
+  onAgain,
+  report,
+}: {
+  s: LiveCallState;
+  scenario: Scenario;
+  onAgain: () => void;
+  report: ReportState;
+}) {
   const failed = s.status === "error" && s.error;
   const talked = s.userTurns > 0;
   const peer = s.info?.peerName ?? scenario.aiRole;
@@ -218,11 +237,6 @@ function EndScreen({ s, scenario, onAgain }: { s: LiveCallState; scenario: Scena
             你說了 <b>{s.userTurns}</b> 段話・{scenario.isPhoneCall ? "通話" : "面試"} <b className="tabular-nums">{clock(s.callSec)}</b>
           </p>
         )}
-        {talked && (
-          <p className="mx-auto mt-4 max-w-md rounded-2xl bg-accent-soft px-4 py-3 text-sm">
-            練習報告（語速、停頓、重複、贅字）會在之後的階段加進來。
-          </p>
-        )}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button type="button" onClick={onAgain} className={primaryButton}>
             {failed ? "再試一次" : "再練一次（換新情境）"}
@@ -232,6 +246,10 @@ function EndScreen({ s, scenario, onAgain }: { s: LiveCallState; scenario: Scena
           </Link>
         </div>
       </div>
+
+      {talked && report.status !== "none" && (
+        <ReportView status={report.status} result={report.result} peer={peer} />
+      )}
 
       {s.info && (
         <section className="mt-6">
@@ -245,10 +263,11 @@ function EndScreen({ s, scenario, onAgain }: { s: LiveCallState; scenario: Scena
       )}
 
       {s.lines.length > 0 && (
-        <section className="mt-6">
-          <h2 className="text-lg font-bold">對話紀錄</h2>
-          <Transcript lines={s.lines} peerLabel={peer} tone="light" className="mt-3" />
-        </section>
+        <details className="mt-6">
+          <summary className="cursor-pointer text-lg font-bold">對話紀錄</summary>
+          {/* 報告做好後，你說的話改用報告的逐字稿，跟上面「有狀況的地方」一致 */}
+          <Transcript lines={report.result?.report.lines ?? s.lines} peerLabel={peer} tone="light" className="mt-3" />
+        </details>
       )}
     </div>
   );

@@ -31,6 +31,11 @@ function body(md: string): string {
     .trim();
 }
 
+/** 讀 prompts/ 裡某個檔案的某個「## 標題」段落 */
+export async function promptSection(file: string, title: string): Promise<string> {
+  return section(await read(file), title);
+}
+
 function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)];
 }

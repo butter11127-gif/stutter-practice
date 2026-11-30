@@ -46,3 +46,6 @@ next-env.d.ts
 
 # 聲音試聽片段（小實驗用，隨時可以重新產生，不放進 git）
 /public/voice-samples/
+
+# 手機傳來的練習錄音（開發測試用，不放進 git）
+/debug-uploads/

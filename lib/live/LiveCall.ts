@@ -19,6 +19,8 @@ import {
   type PressureEvent,
 } from "@/lib/live/pressure";
 import { LIVE_SETTINGS, REALISTIC } from "@/lib/live/settings";
+import type { Word } from "@/lib/report/pieces";
+import { pcmToWav } from "@/lib/report/wav";
 
 export type CallStatus =
   | "idle"
@@ -46,6 +48,20 @@ export type UserTurnStats = {
   endAt: number;
   /** 每 0.04 秒一個音量（dB），包含開口前一小段 */
   chunkDb: number[];
+  /** 對話紀錄裡你那一行的編號 */
+  lineId: number;
+  /** 因為安靜夠久才結束（不是說太久或掛斷） */
+  endedBySilence: boolean;
+};
+
+/** 報告用的逐字稿（每段話說完後在背景再轉一次）；失敗是 null */
+export type TurnTranscript = { text: string; words: Word[]; listened: string | null } | null;
+
+/** 練習報告要用的每段話資料 */
+export type ReportTurnSource = UserTurnStats & {
+  /** 你的聲音（16kHz、16-bit），只留在瀏覽器裡 */
+  pcm: Int16Array;
+  transcript: Promise<TurnTranscript>;
 };
 
 export type LiveCallState = {
@@ -113,6 +129,40 @@ function tidyZh(s: string): string {
     .trim();
 }
 
+function joinPcm(parts: Int16Array[]): Int16Array {
+  const out = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+/** 背景把一段話送去再轉一次文字（含每個字的時間）；失敗回傳 null，不影響通話 */
+async function transcribeTurn(pcm: Int16Array, passcode: string): Promise<TurnTranscript> {
+  if (pcm.length === 0) return null;
+  try {
+    const form = new FormData();
+    form.append("audio", pcmToWav(pcm, 16000), "turn.wav");
+    form.append("words", "1");
+    form.append("listen", "1");
+    const res = await fetch("/api/transcribe", {
+      method: "POST",
+      headers: { "x-demo-passcode": encodeURIComponent(passcode) },
+      body: form,
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { text?: string; words?: Word[]; listened?: string | null };
+    return typeof body.text === "string"
+      ? { text: body.text, words: body.words ?? [], listened: body.listened ?? null }
+      : null;
+  } catch (e) {
+    console.warn("[live] turn transcribe failed", e);
+    return null;
+  }
+}
+
 export class LiveCall {
   private state: LiveCallState;
   private listeners = new Set<() => void>();
@@ -168,6 +218,11 @@ export class LiveCall {
   private nudgedThisWait = false;
   private nudges = 0;
 
+  // 練習報告：每段話的聲音和背景轉文字
+  private passcode = "";
+  private turnPcm: Int16Array[][] = [];
+  private turnTranscripts: Promise<TurnTranscript>[] = [];
+
   constructor(waitSec: number) {
     this.state = {
       status: "idle",
@@ -192,6 +247,13 @@ export class LiveCall {
   };
   /** 你每段話的音量紀錄（練習報告用） */
   getTurnStats = (): UserTurnStats[] => this.turnStats;
+  /** 練習報告用：每段話的音量、聲音、背景轉文字的結果 */
+  getReportSource = (): ReportTurnSource[] =>
+    this.turnStats.map((t, i) => ({
+      ...t,
+      pcm: joinPcm(this.turnPcm[i] ?? []),
+      transcript: this.turnTranscripts[i] ?? Promise.resolve(null),
+    }));
   /** 「真實」難度的壓力事件，text 是當時對方說的那一行（練習報告用） */
   getPressureEvents = (): (PressureEvent & { text: string })[] =>
     this.pressureEvents.map((e) => ({
@@ -211,6 +273,7 @@ export class LiveCall {
     if (this.state.status !== "idle") return;
     this.ring = !!opts.ring;
     this.realistic = opts.level === "realistic";
+    this.passcode = opts.passcode;
     this.set({ status: "connecting", error: null, lines: [], endNote: "" });
 
     // 1. 麥克風
@@ -327,6 +390,8 @@ export class LiveCall {
 
   hangUp(note = "已經掛斷。") {
     if (this.isOver() || this.state.status === "idle") return;
+    // 你說到一半就掛斷：這段話也要留給報告
+    if (this.state.status === "user-speaking") this.finishTurn(false);
     this.closedByUs = true;
     this.set({ status: "ended", endNote: note, micLevel: 0, silenceSec: 0 });
     this.cleanup();
@@ -496,8 +561,9 @@ export class LiveCall {
       else if (!isVoice) this.silenceMs += CHUNK_SEC * 1000;
       const silenceSec = this.silenceMs / 1000;
       const turnSec = (Date.now() - this.turnStartAt) / 1000;
+      this.turnPcm.at(-1)?.push(chunk);
       if (silenceSec >= this.state.waitSec || turnSec >= LIVE_SETTINGS.maxTurnSec) {
-        this.endUserTurn();
+        this.endUserTurn(silenceSec >= this.state.waitSec);
         this.set({ micLevel });
         return;
       }
@@ -523,12 +589,19 @@ export class LiveCall {
     this.session.sendRealtimeInput({ activityStart: {} });
     for (const p of this.preroll) this.sendAudio(p.chunk);
     this.turnStartAt = Date.now();
-    this.turnStats.push({ startAt: this.turnStartAt, endAt: 0, chunkDb: this.preroll.map((p) => p.db) });
+    const id = this.nextLineId++;
+    this.turnStats.push({
+      startAt: this.turnStartAt,
+      endAt: 0,
+      chunkDb: this.preroll.map((p) => p.db),
+      lineId: id,
+      endedBySilence: false,
+    });
+    this.turnPcm.push(this.preroll.map((p) => p.chunk));
     this.preroll = [];
     this.silenceMs = 0;
     this.nudgedThisWait = false;
     this.userRaw = "";
-    const id = this.nextLineId++;
     this.userLineId = id;
     this.set({
       status: "user-speaking",
@@ -538,16 +611,25 @@ export class LiveCall {
     });
   }
 
-  private endUserTurn() {
+  private endUserTurn(bySilence: boolean) {
     if (!this.session) return;
     this.session.sendRealtimeInput({ activityEnd: {} });
-    this.turnEndAt = Date.now();
-    const stats = this.turnStats.at(-1);
-    if (stats) stats.endAt = this.turnEndAt;
+    this.finishTurn(bySilence);
     this.aiTurnDone = false;
     this.replyingToUser = true;
     this.aiLineId = null;
     this.set({ status: "thinking", silenceSec: 0 });
+  }
+
+  /** 一段話結束：記下結束時間，背景把這段聲音再轉一次文字（報告用） */
+  private finishTurn(bySilence: boolean) {
+    this.turnEndAt = Date.now();
+    const i = this.turnStats.length - 1;
+    const stats = this.turnStats[i];
+    if (!stats || i < this.turnTranscripts.length) return;
+    stats.endAt = this.turnEndAt;
+    stats.endedBySilence = bySilence;
+    this.turnTranscripts[i] = transcribeTurn(joinPcm(this.turnPcm[i] ?? []), this.passcode);
   }
 
   // ---- Google 傳來的訊息 ----

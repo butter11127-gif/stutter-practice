@@ -8,6 +8,7 @@ import {
   classifyAiError,
   errorResponse,
 } from "@/lib/server/http";
+import { listenAudio } from "@/lib/server/listen";
 import { transcribeAudio } from "@/lib/server/transcribe";
 
 // 60 秒的錄音大約 0.5～1 MB，這裡留很多餘裕
@@ -32,8 +33,13 @@ export async function POST(req: Request) {
 
   try {
     const audio = Buffer.from(await file.arrayBuffer());
-    const result = await transcribeAudio(audio, file.type);
-    return NextResponse.json(result);
+    // words=1：連每個字的時間一起回傳；listen=1：同時請「會聽聲音的 AI」標記（練習報告用）
+    const listen = form.get("listen") === "1" && file.type.startsWith("audio/wav");
+    const [result, listened] = await Promise.all([
+      transcribeAudio(audio, file.type, { words: form.get("words") === "1" }),
+      listen ? listenAudio(audio, "audio/wav") : Promise.resolve(null),
+    ]);
+    return NextResponse.json(listen ? { ...result, listened } : result);
   } catch (e) {
     const code = classifyAiError(e);
     // 只記錄錯誤種類和 Google 的錯誤說明，不記錄錄音內容
