@@ -33,7 +33,7 @@ export default function PasscodeForm({
       </label>
       <p className="mt-1 text-sm text-muted">
         {wrong
-          ? "要跟 .env.local 裡 DEMO_PASSCODE= 後面的字一樣（不分大小寫）。可以按「顯示」檢查有沒有打錯。"
+          ? "請確認跟展示這個 App 的人給你的通行碼一樣（不分大小寫）。可以按「顯示」檢查有沒有打錯。"
           : hint}
       </p>
       <div className="mt-3 flex gap-2">

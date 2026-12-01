@@ -137,6 +137,19 @@
   4. 測完把那個 PowerShell 視窗關掉，網址就失效了。網址是公開的，但沒有通行碼的人不能用 AI。
   - `next.config.ts` 的 `allowedDevOrigins` 已經允許這種網址；第一台電腦要用的話，要先裝 cloudflared（`winget install --id Cloudflare.cloudflared`）。
 
+## 部署到 Vercel（里程碑 7）
+
+第一次設定（你自己做，金鑰和通行碼不要給別人看）：
+1. 打開 https://vercel.com/new ，用 GitHub 登入。
+2. 在「Import Git Repository」找 `stutter-practice`，按「Import」。找不到的話，按「Adjust GitHub App Permissions」（或類似字樣），允許 Vercel 讀取這個儲存庫，再回來重新整理。
+3. 設定畫面：Framework Preset 會自動是 Next.js，其他不用改。
+4. 打開「Environment Variables」，新增兩個（值從 `.env.local` 複製，等號後面那段）：
+   - `GEMINI_API_KEY` ＝ 你的 Gemini 金鑰
+   - `DEMO_PASSCODE` ＝ 你的通行碼（可以跟電腦上的一樣，也可以另外取一個給評審用）
+5. 按「Deploy」，等 1～3 分鐘，看到慶祝畫面後會有一個網址（像 `stutter-practice-xxxx.vercel.app`）。
+6. 之後每次「存檔並上傳到 GitHub」，Vercel 會自動重新部署，不用再做一次。
+7. 改金鑰或通行碼：Vercel 專案 → Settings → Environment Variables 改完，要到 Deployments 對最新那一筆按「Redeploy」才會生效。
+
 ## 換電腦怎麼接著做
 
 1. **新電腦先裝好工具**：Node.js（舊電腦用的是 v24，裝官網的 LTS 版就好）、Git、Claude Code。
