@@ -137,6 +137,21 @@
   4. 測完把那個 PowerShell 視窗關掉，網址就失效了。網址是公開的，但沒有通行碼的人不能用 AI。
   - `next.config.ts` 的 `allowedDevOrigins` 已經允許這種網址；第一台電腦要用的話，要先裝 cloudflared（`winget install --id Cloudflare.cloudflared`）。
 
+## 正式版和開發版（2026-12-08 起）
+
+- **`v1.0` 快照**：比賽版（里程碑 0～7）打上了標籤 `v1.0`，之後隨時可以退回。
+- **`main` 分支＝正式版**：網址 https://stutter-practice.vercel.app ，平常不動。
+- **`dev` 分支＝開發版**：新功能都在這裡改。上傳到 GitHub 後，Vercel 會自動產生預覽網址（`dev` 分支固定的網址是 https://stutter-practice-git-dev-cat-1198.vercel.app ，第一次打開可能要先登入 Vercel）。
+- **流程**：
+  1. 開發：Claude 在 `dev` 改，存檔上傳。
+  2. 測試：你用預覽網址試（Vercel 上的通行碼已設定給 Production 和 Preview 兩邊）。
+  3. 確認 OK：請 Claude「把開發版合併到正式版」，正式網址才會更新。
+  4. 比賽前幾天：停止合併，正式版固定不動。
+- **出問題怎麼辦**：
+  - 正式網站壞了：Vercel 專案 → Deployments → 找上一個正常的部署 →「⋯」→「Instant Rollback」，幾秒內退回。
+  - 程式想整個退回比賽版：請 Claude「退回 v1.0」。
+- **換電腦接著做時**：請 Claude 先「從 GitHub 下載最新進度，切到 dev 分支」。
+
 ## 部署到 Vercel（里程碑 7）
 
 第一次設定（你自己做，金鑰和通行碼不要給別人看）：
