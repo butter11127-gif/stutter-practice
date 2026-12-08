@@ -2,6 +2,7 @@
 
 // 單次練習：用報告畫面顯示那次的報告，▶ 播當時的錄音；可以刪除。
 
+import { ScenarioIcon } from "@/components/icons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,8 +32,11 @@ export default function PracticeDetail() {
       {item === null && <p className="mt-6">找不到這次練習，可能已經刪除了。</p>}
       {item && (
         <>
-          <h1 className="mt-4 text-3xl font-black tracking-tight">
-            {scenario?.icon} {scenario?.title ?? "練習"}
+          <h1 className="mt-4 flex items-center gap-3 text-3xl font-black tracking-tight">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+              <ScenarioIcon id={scenario?.id} className="h-6 w-6" />
+            </span>
+            {scenario?.title ?? "練習"}
             {item.report.sample && <span className="ml-2 align-middle text-base font-normal text-muted">（範例）</span>}
           </h1>
           <p className="mt-1 text-muted">{d?.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" })}</p>

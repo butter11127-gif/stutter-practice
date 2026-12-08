@@ -2,6 +2,7 @@
 
 // 練習紀錄：折線圖（三種切換）＋過去每次練習的列表＋範例資料。
 
+import { ScenarioIcon } from "@/components/icons";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import LineChart, { type Series } from "@/components/LineChart";
@@ -145,8 +146,8 @@ export default function HistoryView() {
                 return (
                   <li key={r.id}>
                     <Link href={`/history/${encodeURIComponent(r.id)}`} className="card flex items-center gap-4 p-4 transition-transform hover:-translate-y-0.5">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-2xl" aria-hidden>
-                        {s?.icon ?? "🗣️"}
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                        <ScenarioIcon id={s?.id} className="h-6 w-6" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">

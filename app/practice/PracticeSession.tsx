@@ -5,8 +5,19 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import BottomNav from "@/components/BottomNav";
+import {
+  BriefcaseIcon,
+  CardIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  HandStopIcon,
+  HeadphonesIcon,
+  MicIcon,
+  PhoneIcon,
+  ScenarioIcon,
+} from "@/components/icons";
 import PasscodeForm from "@/components/PasscodeForm";
 import { NAV_SPACE } from "@/lib/ui";
 import { LiveCall, type LiveCallState } from "@/lib/live/LiveCall";
@@ -42,29 +53,6 @@ export default function PracticeSession() {
   }
   // 換情境或難度時，整個重新開始
   return <Session key={`${scenario.id}-${level.id}`} scenario={scenario} level={level} />;
-}
-
-/** 「真實」難度開始前的說明：會遇到什麼、可以怎麼應對 */
-function RealisticGuideBox({ scenario }: { scenario: Scenario }) {
-  const guide = REALISTIC_GUIDE[scenario.isPhoneCall ? "phone" : "interview"];
-  const endButton = scenario.isPhoneCall ? "結束" : "結束面試";
-  return (
-    <div className="mt-4 rounded-2xl bg-background px-4 py-3">
-      <h2 className="font-bold">這個難度會遇到真實生活裡的壓力</h2>
-      <ul className="mt-1.5 space-y-0.5">
-        {guide.pressures.map((t) => (
-          <li key={t}>・{t}</li>
-        ))}
-      </ul>
-      <p className="mt-1.5 text-sm text-muted">這些都不是針對你，隨時可以按「{endButton}」。</p>
-      <h2 className="mt-3 font-bold">可以試試這樣應對</h2>
-      <ul className="mt-1.5 space-y-0.5">
-        {guide.replies.map((t) => (
-          <li key={t}>・{t}</li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
@@ -143,53 +131,112 @@ function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
 
 function Heading({ scenario, level }: { scenario: Scenario; level: Level }) {
   return (
-    <div className="text-center">
-      <span className="text-5xl" aria-hidden>
-        {scenario.icon}
+    <div className="flex items-center gap-4">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+        <ScenarioIcon id={scenario.id} className="h-7 w-7" />
       </span>
-      <h1 className="mt-3 text-2xl font-bold">
-        {scenario.title}・{level.title}
-      </h1>
-      <p className="mt-1 text-muted">
-        你是{scenario.userRole}，對方是{scenario.aiRole}
-      </p>
+      <div>
+        <h1 className="text-2xl font-bold">
+          {scenario.title}
+          <span className="ml-2 align-middle text-base font-normal text-muted">{level.title}</span>
+        </h1>
+        <p className="mt-0.5 text-muted">
+          你是{scenario.userRole}，對方是{scenario.aiRole}
+        </p>
+      </div>
     </div>
   );
 }
 
+/** 開始前說明的一個步驟：小圓圈數字＋標題＋內容 */
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <section className="card p-5">
+      <h2 className="flex items-center gap-3 text-lg font-bold">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm text-accent-strong">
+          {n}
+        </span>
+        {title}
+      </h2>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+/** 開始前的說明：整理成「對方可能會 → 你可以這樣說 → 準備好」三步，掃一眼就懂 */
 function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Level; onStart: () => void }) {
   const phone = scenario.isPhoneCall;
-  const tips = [
-    ["🎧", "建議戴耳機，對方的聲音才不會被麥克風收進去。"],
-    ["🗣️", `不用按任何按鈕：${phone ? "接通後對方會先開口" : "面試官會先開口"}，換你的時候直接說就好。`],
-    ["⏳", `你安靜超過 ${WAIT_SEC[level.id]} 秒，才算說完、換對方說。中間卡住也沒關係，慢慢來。`],
-    ["✋", phone ? "想停下來，隨時按紅色的「結束」。" : "想停下來，隨時按「結束面試」。"],
+  const realistic = level.id === "realistic";
+  const guide = REALISTIC_GUIDE[phone ? "phone" : "interview"];
+  const shownReplies = guide.replies.slice(0, 2);
+  const moreReplies = guide.replies.slice(2);
+  const endButton = phone ? "結束" : "結束面試";
+  const ready: [ReactNode, string][] = [
+    [<HeadphonesIcon key="h" className="h-5 w-5" />, "建議戴耳機，對方的聲音才不會被收進去"],
+    [<MicIcon key="m" className="h-5 w-5" />, `不用按按鈕：${phone ? "接通後對方先開口" : "面試官先開口"}，換你時直接說`],
+    [<ClockIcon key="c" className="h-5 w-5" />, `安靜 ${WAIT_SEC[level.id]} 秒才換對方說，中間卡住沒關係`],
+    [<CardIcon key="t" className="h-5 w-5" />, `${phone ? "撥號時" : "開始時"}會出現任務卡，提醒你要說：${scenario.mustSay.join("、")}`],
+    [<HandStopIcon key="s" className="h-5 w-5" />, `想停下來，隨時按「${endButton}」`],
   ];
+  let n = 0;
   return (
-    <div className="card p-5 sm:p-8">
+    <div>
       <Heading scenario={scenario} level={level} />
-      {level.id === "realistic" && <RealisticGuideBox scenario={scenario} />}
-      <p className="mt-4 rounded-2xl bg-accent-soft px-4 py-3 text-center">
-        這次的{phone ? "店家、公司" : "公司、職缺"}和細節都是隨機編的，
-        {phone ? "撥號時" : "開始時"}會出現「任務卡」，提醒你這次要說什麼。
-        <span className="mt-1 block text-sm text-muted">一定要說出口：{scenario.mustSay.join("、")}</span>
-      </p>
-      <ul className="mt-4 space-y-2">
-        {tips.map(([icon, text]) => (
-          <li key={text} className="flex gap-3">
-            <span aria-hidden>{icon}</span>
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-6 space-y-4">
+        {realistic && (
+          <>
+            <Step n={++n} title="對方可能會">
+              <ul className="flex flex-wrap gap-2">
+                {guide.tags.map((t) => (
+                  <li key={t} className="rounded-full bg-accent-soft px-3 py-1 text-accent-strong">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-muted">這些都不是針對你。</p>
+            </Step>
+            <Step n={++n} title="你可以這樣說">
+              <ul className="space-y-1.5">
+                {shownReplies.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+              {moreReplies.length > 0 && (
+                <details className="group mt-2">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full py-2 text-accent [&::-webkit-details-marker]:hidden">
+                    看更多說法
+                    <ChevronDownIcon className="h-5 w-5 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <ul className="mt-1 space-y-1.5">
+                    {moreReplies.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </Step>
+          </>
+        )}
+        <Step n={++n} title="準備好">
+          <ul className="space-y-2.5">
+            {ready.map(([icon, text]) => (
+              <li key={text} className="flex gap-3">
+                <span className="mt-0.5 shrink-0 text-accent">{icon}</span>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+        </Step>
+      </div>
       {/* 手機上按鈕會黏在畫面下方，不用往下捲也找得到 */}
-      <div className="sticky bottom-0 z-10 -mx-5 mt-4 flex justify-center bg-gradient-to-t from-surface from-60% to-transparent px-5 pt-3 pb-3 sm:-mx-8 sm:px-8">
-        <button type="button" onClick={onStart} className={`w-full max-w-xs shadow-lg ${primaryButton}`}>
-          {phone ? "📞 撥電話" : "💼 開始面試"}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex justify-center bg-gradient-to-t from-background from-60% to-transparent px-4 pt-5 pb-4">
+        <button type="button" onClick={onStart} className={`w-full max-w-xs gap-2 shadow-lg ${primaryButton}`}>
+          {phone ? <PhoneIcon className="h-6 w-6" /> : <BriefcaseIcon className="h-6 w-6" />}
+          {phone ? "撥電話" : "開始面試"}
         </button>
       </div>
-      <div className="mt-4 text-center">
-        <Link href="/" className="text-muted underline underline-offset-4">
+      <div className="mt-2 text-center">
+        <Link href="/" className="inline-block py-2 text-muted underline underline-offset-4">
           ← 回首頁重新選擇
         </Link>
       </div>

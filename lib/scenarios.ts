@@ -75,10 +75,12 @@ export const LEVELS: Level[] = [
 ];
 
 /** 「真實」難度開始前的說明：會遇到什麼、可以怎麼應對。phone＝電話情境，interview＝面試 */
-export type RealisticGuide = { pressures: string[]; replies: string[] };
+/** tags＝開始前說明畫面上的短標籤；pressures＝完整句子（保留給之後用）；replies 前兩句直接顯示，其餘按「看更多說法」才展開 */
+export type RealisticGuide = { tags: string[]; pressures: string[]; replies: string[] };
 
 export const REALISTIC_GUIDE: Record<"phone" | "interview", RealisticGuide> = {
   phone: {
+    tags: ["催你說快一點", "沒講完就問下一題", "幫你接話，有時猜錯", "問「喂？還在嗎？」"],
     pressures: [
       "對方趕時間，可能催你說快一點",
       "你還沒講完，對方就問下一題",
@@ -93,6 +95,7 @@ export const REALISTIC_GUIDE: Record<"phone" | "interview", RealisticGuide> = {
     ],
   },
   interview: {
+    tags: ["請你說快一點", "沒講完就問下一題", "幫你接話，有時猜錯", "問「還是我換個問題？」"],
     pressures: [
       "面試官趕時間，可能請你說快一點",
       "你還沒講完，面試官就問下一題",
