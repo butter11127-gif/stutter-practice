@@ -5,6 +5,12 @@ import type { LevelId } from "@/lib/scenarios";
 /** Google 的即時語音對話模型（2026-09-15 正式版，2026-11-29 實測可用） */
 export const LIVE_MODEL = "gemini-3.8-live";
 
+/**
+ * 對方說話的語言和口音（2026-12-10 加）。官方文件：沒設定時聲音預設是美式英文（en-US）口音，
+ * 會蓋過提示詞裡「用台灣口語」的要求，所以「您好」聽起來很怪。官方清單只有 zh-Hant（中文繁體），沒有台灣國語。
+ */
+export const LIVE_LANGUAGE = "zh-Hant";
+
 /** 使用者安靜多久，才算「說完了」、換對方說（秒）。寧可多等一下，不要打斷。 */
 export const WAIT_SEC: Record<LevelId, number> = {
   friendly: 3.5,
