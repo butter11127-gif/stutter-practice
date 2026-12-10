@@ -7,6 +7,7 @@ import {
   apiErrorStatus,
   type ApiErrorCode,
 } from "@/lib/apiErrors";
+import { PASSCODE_REQUIRED } from "@/lib/demoAccess";
 
 /** 伺服器內部用的錯誤，帶一個錯誤代碼 */
 export class AppError extends Error {
@@ -37,6 +38,8 @@ function normalizePasscode(s: string): string {
 }
 
 export function checkPasscode(req: Request): NextResponse | null {
+  // 通行碼關掉時（lib/demoAccess.ts），任何人都可以用
+  if (!PASSCODE_REQUIRED) return null;
   const expected = normalizePasscode(process.env.DEMO_PASSCODE ?? "");
   if (!expected) return errorResponse("passcode-not-set");
 

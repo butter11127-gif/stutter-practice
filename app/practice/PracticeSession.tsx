@@ -18,6 +18,7 @@ import {
   ScenarioIcon,
 } from "@/components/icons";
 import PasscodeForm from "@/components/PasscodeForm";
+import { PASSCODE_REQUIRED } from "@/lib/demoAccess";
 import { LiveCall, type LiveCallState } from "@/lib/live/LiveCall";
 import { WAIT_SEC } from "@/lib/live/settings";
 import { savePasscode, usePasscode } from "@/lib/passcode";
@@ -68,7 +69,8 @@ function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
   const wrongPasscode = s.status === "error" && s.error?.code === "passcode-wrong";
   const over = s.status === "ended" || s.status === "error";
   // 網頁剛載入、還不知道有沒有記住通行碼時，先顯示開始畫面，不要閃出通行碼表單
-  const needPasscode = hydrated && !passcode;
+  // 通行碼關掉時（lib/demoAccess.ts）不問
+  const needPasscode = PASSCODE_REQUIRED && hydrated && !passcode;
   const view = needPasscode ? "passcode" : s.status === "idle" ? "start" : over ? "end" : "call";
 
   // 離開這一頁時掛斷
