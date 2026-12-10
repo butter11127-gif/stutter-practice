@@ -9,6 +9,17 @@ import type { PracticeInfo } from "@/lib/practiceTypes";
 import type { ScenarioId } from "@/lib/scenarios";
 import { generatorBrief } from "@/lib/server/prompts";
 
+/**
+ * 店名、公司名不能出現的字（2026-12-10 使用者說「阿信居酒屋」不行）。AI 還是編出來的話，改用備用設定。
+ * 「阿＋一個字」通常是人的綽號（阿信、阿明），一起擋掉。想再加，往清單裡加字就好。
+ */
+const BANNED_NAME_WORDS = ["阿信"];
+const NICKNAME = /阿(?!里山)[\u4e00-\u9fff]/; // 阿里山是地名，不算
+
+export function isBannedName(name: string): boolean {
+  return BANNED_NAME_WORDS.some((w) => name.includes(w)) || NICKNAME.test(name);
+}
+
 /** 編情境用的模型（2026-11-30 實測：9 次全部成功，每次約 1 秒） */
 const GEN_MODEL = "gemini-3.5-flash-lite";
 const GEN_TIMEOUT_MS = 4000;
@@ -142,6 +153,8 @@ async function askAi(id: ScenarioId): Promise<Raw> {
     throw new Error("missing items");
   const out: Raw = {};
   for (const k of Object.keys(FIELDS[id])) out[k] = toTraditional(json[k] as string);
+  for (const k of ["店名", "公司", "我的公司", "客戶公司"])
+    if (typeof out[k] === "string" && isBannedName(out[k] as string)) throw new Error(`banned name ${out[k]}`);
   if (json.訂單項目)
     out.訂單項目 = json.訂單項目.map((i) => ({ 品名: toTraditional(String(i.品名)), 數量: toTraditional(String(i.數量)) }));
   return out;
