@@ -7,7 +7,7 @@ import "server-only";
 import { AudioTranscriptionConfigMode, Behavior, GoogleGenAI, Modality } from "@google/genai";
 import type { LevelId, ScenarioId } from "@/lib/scenarios";
 import { PRESSURE_TOOL, pickPressureBudget } from "@/lib/live/pressure";
-import { LIVE_LANGUAGE, LIVE_MODEL, REALISTIC } from "@/lib/live/settings";
+import { LIVE_MODEL, REALISTIC } from "@/lib/live/settings";
 import { pickRandomVoice, type VoiceName } from "@/lib/live/voices";
 import { AppError } from "@/lib/server/http";
 import { systemPrompt } from "@/lib/server/prompts";
@@ -58,8 +58,7 @@ export async function createLiveToken(opts: {
         config: {
           responseModalities: [Modality.AUDIO],
           systemInstruction: instruction,
-          // languageCode：用中文的口音說話（沒設會是美式英文口音）
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }, languageCode: LIVE_LANGUAGE },
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
           // 關掉 Google 自己的「說完了」判斷，改由我們的 App 決定
           realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
           // 雙方說的話都轉成文字；使用者的部分要逐字（保留重複和贅字）
@@ -75,7 +74,7 @@ export async function createLiveToken(opts: {
                       {
                         name: PRESSURE_TOOL,
                         description: "每做完一次壓力事件，說完那句話之後呼叫，回報是哪一種。",
-                        // 不用停下來等回覆（官方文件：gemini-4-live 預設就是這樣），回覆會安靜地加進對話裡
+                        // 不用停下來等回覆（官方文件：gemini-3.8-live 支援），回覆會安靜地加進對話裡
                         behavior: Behavior.NON_BLOCKING,
                         parametersJsonSchema: {
                           type: "object",

@@ -2,18 +2,8 @@
 
 import type { LevelId } from "@/lib/scenarios";
 
-/**
- * Google 的即時語音對話模型。2026-12-10 從 gemini-3.8-live 換成 gemini-4-live（官方建議升級、價格一樣、
- * 開口速度快很多、聲音庫有 2,000 多種）。換之前實測過：臨時通行證、等你說完才換對方、逐字稿、
- * 「還在嗎？」提醒、壓力事件回報、掛電話都正常。要退回舊版，把這行改回 "gemini-3.8-live"。
- */
-export const LIVE_MODEL = "gemini-4-live";
-
-/**
- * 對方說話的語言和口音（2026-12-10 加）。官方文件：沒設定時聲音預設是美式英文（en-US）口音，
- * 會蓋過提示詞裡「用台灣口語」的要求，所以「您好」聽起來很怪。官方清單只有 zh-Hant（中文繁體），沒有台灣國語。
- */
-export const LIVE_LANGUAGE = "zh-Hant";
+/** Google 的即時語音對話模型（2026-09-15 正式版，2026-11-29 實測可用） */
+export const LIVE_MODEL = "gemini-3.8-live";
 
 /** 使用者安靜多久，才算「說完了」、換對方說（秒）。寧可多等一下，不要打斷。 */
 export const WAIT_SEC: Record<LevelId, number> = {
@@ -36,11 +26,6 @@ export const REALISTIC = {
 export const LIVE_SETTINGS = {
   /** 一段話最長幾秒，超過就自動換對方說 */
   maxTurnSec: 60,
-  /**
-   * 對方開口時，先存幾秒的聲音再開始播（2026-12-10 加）。手機在對方開口的同時要換畫面，
-   * 原本只等 0.05 秒，後面的聲音來不及接上，「您好」會斷斷續續、走音。數字越大越穩，但對方開口會慢一點。
-   */
-  playStartBufferSec: 0.25,
   /** 一通電話最長幾分鐘（Google 大約 10 分鐘會重設連線） */
   maxCallMin: 8,
   /** 最多來回幾輪（你說一次、對方回一次算一輪） */
