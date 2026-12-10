@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import type { LiveCall, LiveCallState } from "@/lib/live/LiveCall";
 import { buildReport, issueToText, turnSpeakingSec, type LineIn, type TurnSource } from "./build";
 import { plausibleTranscript } from "./pieces";
-import { saveReport } from "./storage";
+import { saveReport, type SaveResult } from "./storage";
 import type { Feedback, PracticeReport } from "./types";
 import { pcmToWav } from "./wav";
 
@@ -25,7 +25,8 @@ export type ReportOptions = {
   levelTitle: string;
   passcode: string;
 };
-export type ReportResult = { report: PracticeReport; audio: Map<number, Blob> };
+/** saved：這次有沒有存進瀏覽器（練習紀錄頁重看時沒有這一項） */
+export type ReportResult = { report: PracticeReport; audio: Map<number, Blob>; saved?: SaveResult };
 
 const cache = new WeakMap<LiveCall, Promise<ReportResult>>();
 
@@ -110,8 +111,8 @@ async function generate(call: LiveCall, lines: LiveCallState["lines"], opts: Rep
     feedback,
     lines: reportLines.map((l) => (l.who === "user" ? { ...l, text: core.userText[l.id] ?? l.text } : l)),
   };
-  void saveReport(report, audio);
-  return { report, audio };
+  const saved = await saveReport(report, audio);
+  return { report, audio, saved };
 }
 
 export type ReportState = { status: "none" | "working" | "done" | "failed"; result: ReportResult | null };

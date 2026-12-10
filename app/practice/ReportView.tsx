@@ -151,6 +151,16 @@ export default function ReportView({
   return (
     <section className="mt-6" aria-label="練習報告">
       <h2 className="text-xl font-bold">練習報告</h2>
+      {result.saved && !(result.saved.ok && result.saved.audio) && (
+        <div className="mt-3 rounded-2xl border border-line bg-accent-soft/60 px-4 py-3" role="status">
+          <p>
+            {result.saved.ok
+              ? "這次的錄音沒有存進這個瀏覽器：練習紀錄看得到這次的數字，但不能重聽。"
+              : "這次的報告沒有存進這個瀏覽器，練習紀錄裡不會有這一筆。如果開著私密瀏覽，請改用一般分頁。"}
+          </p>
+          {result.saved.error && <p className="mt-1 text-xs text-muted">技術資訊：{result.saved.error}</p>}
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {cards.map(([label, value, unit]) => (
           <div key={label} className="card px-3 py-3 text-center">
