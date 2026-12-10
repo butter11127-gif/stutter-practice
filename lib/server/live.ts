@@ -75,7 +75,7 @@ export async function createLiveToken(opts: {
                       {
                         name: PRESSURE_TOOL,
                         description: "每做完一次壓力事件，說完那句話之後呼叫，回報是哪一種。",
-                        // 不用停下來等回覆（官方文件：gemini-3.8-live 支援），回覆會安靜地加進對話裡
+                        // 不用停下來等回覆（官方文件：gemini-4-live 預設就是這樣），回覆會安靜地加進對話裡
                         behavior: Behavior.NON_BLOCKING,
                         parametersJsonSchema: {
                           type: "object",

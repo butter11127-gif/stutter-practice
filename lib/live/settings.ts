@@ -2,8 +2,12 @@
 
 import type { LevelId } from "@/lib/scenarios";
 
-/** Google 的即時語音對話模型（2026-09-15 正式版，2026-11-29 實測可用） */
-export const LIVE_MODEL = "gemini-3.8-live";
+/**
+ * Google 的即時語音對話模型。2026-12-10 從 gemini-3.8-live 換成 gemini-4-live（官方建議升級、價格一樣、
+ * 開口速度快很多、聲音庫有 2,000 多種）。換之前實測過：臨時通行證、等你說完才換對方、逐字稿、
+ * 「還在嗎？」提醒、壓力事件回報、掛電話都正常。要退回舊版，把這行改回 "gemini-3.8-live"。
+ */
+export const LIVE_MODEL = "gemini-4-live";
 
 /**
  * 對方說話的語言和口音（2026-12-10 加）。官方文件：沒設定時聲音預設是美式英文（en-US）口音，
