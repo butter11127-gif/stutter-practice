@@ -783,7 +783,9 @@ export class LiveCall {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.connect(ctx.destination);
-    const at = Math.max(ctx.currentTime + 0.05, this.playHead);
+    // 前面的聲音還沒播完：接在後面播。已經播完（剛開口，或網路慢接不上）：先存一小段再播，開頭才不會斷掉
+    const at =
+      this.playHead > ctx.currentTime + 0.02 ? this.playHead : ctx.currentTime + LIVE_SETTINGS.playStartBufferSec;
     src.start(at);
     this.playHead = at + buf.duration;
     this.sources.add(src);
