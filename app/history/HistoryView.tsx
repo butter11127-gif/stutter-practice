@@ -2,7 +2,7 @@
 
 // 練習紀錄：折線圖（三種切換）＋過去每次練習的列表＋範例資料。
 
-import { ScenarioIcon } from "@/components/icons";
+import { ChevronRightIcon, ScenarioIcon } from "@/components/icons";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import LineChart, { type Series } from "@/components/LineChart";
@@ -12,7 +12,7 @@ import type { PracticeReport } from "@/lib/report/types";
 import { findScenario } from "@/lib/scenarios";
 
 const CHARTS: { kind: ChartKind; label: string; unit: string; series: Series[] }[] = [
-  { kind: "pauses", label: "長停頓", unit: "次", series: [{ key: "longPauses", label: "長停頓", color: "#b4492a" }] },
+  { kind: "pauses", label: "長停頓", unit: "次", series: [{ key: "longPauses", label: "長停頓", color: "#c46f4c" }] },
   {
     kind: "marks",
     label: "重複／贅字／延長音",
@@ -91,11 +91,14 @@ export default function HistoryView() {
       {failed && <p className="mt-4 text-sm text-muted">這個瀏覽器不能讀取練習紀錄（例如無痕模式）。</p>}
       {reports.length === 0 ? (
         <div className="card mt-6 p-6 text-center">
-          <p className="text-4xl" aria-hidden>📈</p>
-          <p className="mt-2 text-lg font-bold">還沒有練習紀錄</p>
-          <p className="mt-1 text-muted">練一次，就會出現在這裡。</p>
+          <svg viewBox="0 0 24 24" className="mx-auto h-14 w-14 text-muted" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5M9 13h6M9 17h6" />
+          </svg>
+          <p className="mt-3 text-lg font-bold">目前尚無練習紀錄</p>
+          <p className="mt-1 text-muted">完成一次練習後，紀錄將會顯示在這裡。</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link href="/" className="rounded-full bg-accent px-6 py-3 font-bold text-white hover:bg-accent-strong">
+            <Link href="/" className="rounded-full bg-accent px-6 py-3 text-lg font-bold text-white hover:bg-accent-strong">
               去練習
             </Link>
             <button type="button" className={btn} onClick={() => void addSampleReports().then(load)}>
@@ -116,7 +119,7 @@ export default function HistoryView() {
                   aria-pressed={c.kind === kind}
                   onClick={() => setKind(c.kind)}
                   className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors ${
-                    c.kind === kind ? "bg-accent text-white" : "bg-background text-muted hover:text-foreground"
+                    c.kind === kind ? "bg-accent-strong text-white" : "bg-background text-muted hover:text-foreground"
                   }`}
                 >
                   {c.label}
@@ -146,7 +149,7 @@ export default function HistoryView() {
                 return (
                   <li key={r.id}>
                     <Link href={`/history/${encodeURIComponent(r.id)}`} className="card flex items-center gap-4 p-4 transition-transform hover:-translate-y-0.5">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-brand">
                         <ScenarioIcon id={s?.id} className="h-6 w-6" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -160,7 +163,7 @@ export default function HistoryView() {
                           {top && `・容易卡住：${top.symbol}（${top.examples.slice(0, 3).join("、")}）`}
                         </span>
                       </span>
-                      <span className="text-xl text-muted" aria-hidden>›</span>
+                      <ChevronRightIcon className="h-6 w-6 shrink-0 text-muted" />
                     </Link>
                   </li>
                 );

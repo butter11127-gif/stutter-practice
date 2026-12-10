@@ -24,7 +24,7 @@ export default function InterviewScreen({
   return (
     <section
       aria-label="面試畫面"
-      className="mx-auto flex h-[min(820px,calc(100dvh-3rem))] min-h-[540px] w-full max-w-xl flex-col card border-0 bg-surface p-4 shadow-sm sm:p-6"
+      className="mx-auto flex h-[min(820px,calc(100dvh-7rem))] min-h-[520px] w-full max-w-xl flex-col card border-0 bg-surface p-4 shadow-sm sm:p-6"
     >
       <div className="flex shrink-0 items-center gap-4">
         <div

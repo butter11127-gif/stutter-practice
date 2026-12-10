@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Disclaimer from "@/components/Disclaimer";
 import PracticeSession from "./PracticeSession";
 
 export default function PracticePage() {
@@ -7,9 +8,7 @@ export default function PracticePage() {
       <Suspense fallback={<p className="text-center text-muted">載入中…</p>}>
         <PracticeSession />
       </Suspense>
-      <p className="mt-10 text-center text-sm text-muted">
-        本工具為說話練習輔助，不提供醫療診斷或治療，不能取代語言治療師。
-      </p>
+      <Disclaimer />
     </main>
   );
 }

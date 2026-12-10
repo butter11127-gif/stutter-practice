@@ -1,8 +1,9 @@
 // 情境和難度的文字設定。
 // 想改首頁上顯示的文字，改這個檔案就可以（不用動其他程式）。
 
-// 產品名稱還沒定，先用這個，之後改這一行就好。
-export const APP_NAME = "說話練習";
+// 產品名稱（2026-12-10 使用者的品牌設計）。之後改名改這兩行就好。
+export const APP_NAME = "語你同行";
+export const APP_NAME_EN = "SPEAKEASY";
 
 export type ScenarioId = "restaurant" | "interview" | "client-call";
 export type LevelId = "friendly" | "normal" | "realistic";
@@ -13,6 +14,7 @@ export type Scenario = {
   title: string;
   userRole: string; // 使用者扮演
   aiRole: string; // AI 扮演
+  intro: string; // 首頁卡片上的一句說明
   isPhoneCall: boolean; // 電話情境用通話畫面
   mustSay: string[]; // 一定要說出口的內容
 };
@@ -24,6 +26,7 @@ export const SCENARIOS: Scenario[] = [
     title: "電話訂位",
     userRole: "打電話訂位的客人",
     aiRole: "餐廳服務生",
+    intro: "你將扮演顧客，致電餐廳訂位。",
     isPhoneCall: true,
     mustSay: ["日期", "時間", "人數", "姓名", "電話號碼"],
   },
@@ -33,6 +36,7 @@ export const SCENARIOS: Scenario[] = [
     title: "面試",
     userRole: "求職者",
     aiRole: "面試官",
+    intro: "你將扮演求職者，參加一場面試。",
     isPhoneCall: false,
     mustSay: ["自己的名字", "學校或科系", "過去的工作經驗"],
   },
@@ -42,6 +46,7 @@ export const SCENARIOS: Scenario[] = [
     title: "電話確認需求",
     userRole: "業務／承辦人員",
     aiRole: "客戶公司的窗口",
+    intro: "你將扮演業務或行政承辦，致電與客戶確認需求。",
     isPhoneCall: true,
     mustSay: ["自己的名字", "公司名稱", "品項", "數量", "日期"],
   },

@@ -6,7 +6,6 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import BottomNav from "@/components/BottomNav";
 import {
   BriefcaseIcon,
   CardIcon,
@@ -19,7 +18,6 @@ import {
   ScenarioIcon,
 } from "@/components/icons";
 import PasscodeForm from "@/components/PasscodeForm";
-import { NAV_SPACE } from "@/lib/ui";
 import { LiveCall, type LiveCallState } from "@/lib/live/LiveCall";
 import { WAIT_SEC } from "@/lib/live/settings";
 import { savePasscode, usePasscode } from "@/lib/passcode";
@@ -132,7 +130,7 @@ function Session({ scenario, level }: { scenario: Scenario; level: Level }) {
 function Heading({ scenario, level }: { scenario: Scenario; level: Level }) {
   return (
     <div className="flex items-center gap-4">
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-brand">
         <ScenarioIcon id={scenario.id} className="h-7 w-7" />
       </span>
       <div>
@@ -203,7 +201,7 @@ function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Le
               </ul>
               {moreReplies.length > 0 && (
                 <details className="group mt-2">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full py-2 text-accent [&::-webkit-details-marker]:hidden">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full py-2 text-accent-strong [&::-webkit-details-marker]:hidden">
                     看更多說法
                     <ChevronDownIcon className="h-5 w-5 transition-transform group-open:rotate-180" />
                   </summary>
@@ -221,7 +219,7 @@ function StartCard({ scenario, level, onStart }: { scenario: Scenario; level: Le
           <ul className="space-y-2.5">
             {ready.map(([icon, text]) => (
               <li key={text} className="flex gap-3">
-                <span className="mt-0.5 shrink-0 text-accent">{icon}</span>
+                <span className="mt-0.5 shrink-0 text-brand">{icon}</span>
                 <span>{text}</span>
               </li>
             ))}
@@ -259,8 +257,7 @@ function EndScreen({
   const talked = s.userTurns > 0;
   const peer = s.info?.peerName ?? scenario.aiRole;
   return (
-    <div className={NAV_SPACE}>
-      <BottomNav />
+    <div>
       <div className="card p-6 text-center sm:p-8">
         {failed ? (
           <>

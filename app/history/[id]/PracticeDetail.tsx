@@ -32,8 +32,8 @@ export default function PracticeDetail() {
       {item === null && <p className="mt-6">找不到這次練習，可能已經刪除了。</p>}
       {item && (
         <>
-          <h1 className="mt-4 flex items-center gap-3 text-3xl font-black tracking-tight">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+          <h1 className="mt-4 flex items-center gap-3 text-3xl font-bold">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-brand">
               <ScenarioIcon id={scenario?.id} className="h-6 w-6" />
             </span>
             {scenario?.title ?? "練習"}
@@ -51,7 +51,7 @@ export default function PracticeDetail() {
                 <span>確定要刪除這次練習的報告和錄音嗎？</span>
                 <button
                   type="button"
-                  className="rounded-full bg-accent px-5 py-2 font-bold text-white"
+                  className="rounded-full bg-accent-strong px-5 py-2 font-bold text-white"
                   onClick={() => void deleteReport(id).then(() => router.push("/history"))}
                 >
                   刪除

@@ -56,7 +56,7 @@ export default function PasscodeForm({
         </button>
         <button
           type="submit"
-          className="rounded-lg bg-accent px-5 py-2 font-bold text-white transition-colors hover:bg-accent-strong"
+          className="rounded-lg bg-accent-strong px-5 py-2 font-bold text-white transition-colors hover:bg-foreground"
         >
           確定
         </button>

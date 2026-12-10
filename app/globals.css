@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fbf7f2;
-  --foreground: #2b2622;
-  --muted: #6b625a;
+  /* 2026-12-10 品牌「語你同行 SPEAKEASY」：杏桃橘、淺杏、暖米、暖棕 */
+  --background: #fffaf2; /* 暖米 */
+  --foreground: #5a4239; /* 標題、內文（比暖棕深一點，字才清楚） */
+  --muted: #806c63; /* 暖棕：說明文字 */
   --surface: #ffffff;
-  --line: #ede3d8;
-  /* 2026-12-08 平靜療癒風：磚紅變柔和（白底對比仍 > 5:1） */
-  --accent: #9e4f35;
-  --accent-strong: #7f3d28;
-  --accent-soft: #f7e8de;
+  --line: #f1e2d6;
+  --brand: #d88765; /* 杏桃橘：標誌、圖示、裝飾 */
+  --hero: #fcefe4; /* 首頁上方的淡杏色區塊 */
+  --accent: #c46f4c; /* 按鈕底色（比杏桃橘深一點，白字才看得清楚） */
+  --accent-strong: #9a4f31; /* 小字連結、按鈕按下去 */
+  --accent-soft: #f4dccb; /* 淺杏：標籤、圖示底 */
   color-scheme: light;
 }
 
@@ -19,23 +21,25 @@
   --color-muted: var(--muted);
   --color-surface: var(--surface);
   --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-hero: var(--hero);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui,
-    sans-serif;
+  --font-sans: var(--font-inter), var(--font-round), "PingFang TC", "Noto Sans TC",
+    "Microsoft JhengHei", system-ui, sans-serif;
 }
 
 html {
   font-size: 18px;
 }
 
-/* 里程碑 6：參考 Speak 的版面感覺（大圓角卡片、柔和陰影、浮動膠囊），顏色維持米白＋磚紅 */
+/* 大圓角卡片、細邊框、很淡的陰影 */
 @utility card {
   background: var(--surface);
   border-radius: 1.5rem;
   border: 1px solid var(--line);
-  box-shadow: 0 6px 20px rgb(43 38 34 / 0.04);
+  box-shadow: 0 6px 20px rgb(90 66 57 / 0.05);
 }
 
 @utility pill-shadow {

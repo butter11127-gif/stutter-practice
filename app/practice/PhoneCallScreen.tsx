@@ -27,7 +27,7 @@ export default function PhoneCallScreen({
   return (
     <section
       aria-label="通話畫面"
-      className="mx-auto flex h-[min(820px,calc(100dvh-3rem))] min-h-[540px] w-full max-w-sm flex-col rounded-[2.25rem] bg-gradient-to-b from-[#3a4950] via-[#1e282d] to-[#0f1417] px-4 pt-5 pb-4 text-white shadow-2xl"
+      className="mx-auto flex h-[min(820px,calc(100dvh-7rem))] min-h-[520px] w-full max-w-sm flex-col rounded-[2.25rem] bg-gradient-to-b from-[#3a4950] via-[#1e282d] to-[#0f1417] px-4 pt-5 pb-4 text-white shadow-2xl"
     >
       {ringing ? (
         // 撥號中：大頭貼放大、置中
