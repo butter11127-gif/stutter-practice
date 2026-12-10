@@ -24,7 +24,7 @@ export default function Home() {
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6 sm:pt-8">
       <section className="relative overflow-hidden rounded-[2rem] bg-hero px-6 py-8 sm:px-12 sm:py-12">
-        <span className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-accent-soft/70" aria-hidden />
+        <span className="absolute -top-20 -right-20 h-36 w-36 rounded-full bg-accent-soft/70 sm:-top-16 sm:-right-16 sm:h-48 sm:w-48" aria-hidden />
         <div className="relative flex items-center justify-between gap-6">
           <div>
             <h1 className="text-4xl font-bold sm:text-5xl">說話練習</h1>
