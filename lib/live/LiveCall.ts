@@ -301,6 +301,7 @@ export class LiveCall {
       return this.fail(micError(classifyMicError(e)));
     }
     if (this.isOver()) return this.releaseMedia();
+    this.startKeepAlive();
     if (this.ring) this.startRingback();
 
     // 2. 聲音處理（麥克風 → 16kHz）
@@ -432,6 +433,20 @@ export class LiveCall {
     this.worklet = null;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
+  }
+
+  // ---- 讓手機的聲音輸出不要「睡著」：整通電話播聽不到的極小雜音（掛斷時跟著 AudioContext 一起關掉） ----
+  private startKeepAlive() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * LIVE_SETTINGS.keepAliveLevel;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(ctx.destination);
+    src.start();
   }
 
   // ---- 撥號聲：嘟——（1 秒）停 2 秒，一直重複到接通 ----
